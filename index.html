@@ -196,7 +196,7 @@ body{overflow:hidden}
 
  <section class="panel middle" id="desktopList">
   <div class="middle-head">
-   <div class="topline"><div><h1 id="listTitle">Messages</h1><div class="small-muted">Your conversations in one place</div></div><button class="round-btn" onclick="openModal('newChat')">＋</button></div>
+   <div class="topline"><div><h1 id="listTitle">Messages</h1><div class="small-muted">Your conversations in one place</div></div><button class="round-btn" onclick="openModal('contact')">＋</button></div>
    <div class="search"><span>⌕</span><input id="searchChats" placeholder="Search conversations..." oninput="renderChats()"></div>
    <div class="filters">
     <button class="filter active" data-filter="all">All</button>
@@ -213,12 +213,12 @@ body{overflow:hidden}
   <section class="page active" data-page="chat" id="page-chat">
    <div class="main-header" id="conversationHeader">
     <div><div class="header-title">Welcome to Nexora ✨</div><div class="small-muted">Your colorful communication space</div></div>
-    <div class="header-actions"><button class="action-btn" onclick="openModal('newChat')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>
+    <div class="header-actions"><button class="action-btn" onclick="openModal('contact')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>
    </div>
    <div class="empty" id="welcome">
     <div class="empty-art">💜</div><h2>Let's make a connection!</h2>
     <p>Your conversations deserve a beautiful place. Start chatting with someone or create your own group.</p>
-    <button class="action-btn primary" onclick="openModal('newChat')">Start a conversation →</button>
+    <button class="action-btn primary" onclick="openModal('contact')">Start a conversation →</button>
    </div>
    <div class="chat-area" id="messages" style="display:none"></div>
    <form class="chat-compose" id="compose" style="display:none" onsubmit="sendMessage(event)">
@@ -228,7 +228,7 @@ body{overflow:hidden}
    </form>
    <div class="mobile-chat-list" id="mobileChatList">
     <div class="middle-head">
-     <div class="topline"><div><h1>Messages</h1><div class="small-muted">Your conversations</div></div><button class="round-btn" onclick="openModal('newChat')">＋</button></div>
+     <div class="topline"><div><h1>Messages</h1><div class="small-muted">Your conversations</div></div><button class="round-btn" onclick="openModal('contact')">＋</button></div>
      <div class="search"><span>⌕</span><input placeholder="Search..." id="mobileSearch" oninput="renderChats()"></div>
      <div class="filters">
       <button class="filter active" data-filter="all">All</button>
@@ -333,13 +333,16 @@ body{overflow:hidden}
 const $=id=>document.getElementById(id);
 const STORAGE='nexora_prototype_v2';
 const colors=[['#7445d8','#e04dba'],['#167eaa','#47c6d9'],['#b84d79','#ef8d85'],['#258b6b','#72cda1'],['#ba6b35','#f4b85d'],['#5559b8','#9b9cf4']];
+
 function makeKey(){
  const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
- let s='';for(let i=0;i<4;i++)s+=letters[Math.floor(Math.random()*letters.length)];
+ let s='';
+ for(let i=0;i<4;i++)s+=letters[Math.floor(Math.random()*letters.length)];
  return 'NX-'+s+'-'+String(Math.floor(1000+Math.random()*9000));
 }
 function newId(){return Date.now()+Math.floor(Math.random()*10000)}
 function defaultData(){return {name:'Nexora User',username:'nexora',key:makeKey(),contacts:[],chats:[],stories:[],calls:[]}}
+
 let data;
 try{data=JSON.parse(localStorage.getItem(STORAGE))||defaultData()}catch(e){data=defaultData()}
 if(!data.key)data.key=makeKey();
@@ -347,6 +350,7 @@ if(!Array.isArray(data.contacts))data.contacts=[];
 if(!Array.isArray(data.chats))data.chats=[];
 if(!Array.isArray(data.stories))data.stories=[];
 if(!Array.isArray(data.calls))data.calls=[];
+
 let activeChat=null,activeFilter='all',modalType='',toastTimer=null;
 
 function save(){
@@ -385,12 +389,12 @@ document.querySelectorAll('[data-page]').forEach(btn=>{
 function renderChats(){
  const q=(window.innerWidth<=650?$('mobileSearch')?.value:$('searchChats')?.value||'')?.toLowerCase()||'';
  const list=data.chats.filter(c=>{
-  const match=c.name.toLowerCase().includes(q);
+  const match=(c.name||'').toLowerCase().includes(q);
   return match&&(activeFilter==='all'||(activeFilter==='unread'&&c.unread)||(activeFilter==='groups'&&c.group));
  });
  const html=list.length?list.map(c=>`
  <div class="chat-item ${activeChat===c.id?'active':''}" onclick="openChat(${c.id})">
-  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml(c.name.slice(0,1).toUpperCase())}</div>
+  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml((c.name||'?').slice(0,1).toUpperCase())}</div>
   <div class="chat-info"><div class="chat-title"><span>${escapeHtml(c.name)} ${c.group?'✦':''}</span><span class="chat-time">${escapeHtml(c.time||'')}</span></div><div class="chat-preview">${escapeHtml(c.last||'Start a conversation')}</div></div>
   ${c.unread?'<span class="unread">1</span>':''}
  </div>`).join(''):'<div class="empty" style="padding:25px"><div class="empty-art" style="width:90px;height:90px;font-size:35px">💬</div><h2>No chats found</h2><p>Start a new conversation or try another search.</p></div>';
@@ -411,7 +415,7 @@ function openChat(id){
  $('conversationHeader').innerHTML=`
  <div class="header-user">
   <button class="round-btn mobile-back" style="display:none" onclick="backToChatList()">‹</button>
-  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml(c.name[0].toUpperCase())}</div>
+  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml((c.name||'?')[0].toUpperCase())}</div>
   <div><div class="header-title">${escapeHtml(c.name)}</div><div class="header-sub">${c.group?'Nexora group':'Conversation'}</div></div>
  </div>
  <div class="header-actions">
@@ -426,11 +430,12 @@ function backToChatList(){
  activeChat=null;$('welcome').style.display='block';$('messages').style.display='none';$('compose').style.display='none';
  $('conversationHeader').innerHTML=`
  <div><div class="header-title">Welcome to Nexora ✨</div><div class="small-muted">Your colorful communication space</div></div>
- <div class="header-actions"><button class="action-btn" onclick="openModal('newChat')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>`;
+ <div class="header-actions"><button class="action-btn" onclick="openModal('contact')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>`;
  $('mobileChatList').classList.add('show');renderChats();
 }
 function renderMessages(){
  const c=data.chats.find(x=>x.id===activeChat);if(!c)return;
+ if(!Array.isArray(c.messages))c.messages=[];
  $('messages').innerHTML='<div class="date-line">TODAY</div>'+
  (c.messages.length?c.messages.map(m=>`
  <div class="message ${m.mine?'mine':''}"><div class="bubble">${escapeHtml(m.text)}<div class="msg-time">${escapeHtml(m.time||'Now')} ${m.mine?'✓✓':''}</div></div></div>`).join(''):
@@ -451,7 +456,7 @@ function renderContacts(){
  const list=data.contacts.filter(c=>(c.name||'').toLowerCase().includes(q)||(c.key||'').toLowerCase().includes(q));
  $('contactsList').innerHTML=list.length?list.map((c,i)=>`
  <div class="contact-row">
-  <div class="chat-avatar" style="${avatarStyle(i)}">${escapeHtml(c.name.charAt(0).toUpperCase())}</div>
+  <div class="chat-avatar" style="${avatarStyle(i)}">${escapeHtml((c.name||'?').charAt(0).toUpperCase())}</div>
   <div class="detail"><strong>${escapeHtml(c.name)}</strong><small>${escapeHtml(c.key)}</small></div>
   <button class="round-btn" onclick="startContactChat('${escapeHtml(c.key)}')">▣</button>
  </div>`).join(''):'<div class="empty"><div class="empty-art">👥</div><h2>No contacts yet</h2><p>Add a contact using their NEXORA KEY.</p></div>';
@@ -468,8 +473,18 @@ function startContactChat(key){
 
 function renderStories(){
  const row=$('storyRow');
- row.innerHTML='<div class="story" onclick="openModal(\\'story\\')"><div class="story-ring"><div style="color:#f472b6">＋</div></div><small>Your Story</small></div>'+
- data.stories.map((s,i)=>`<div class="story"><div class="story-ring"><div>${i+1}</div></div><small>${escapeHtml(s.text.slice(0,12))}</small></div>`).join('');
+ row.innerHTML=`
+  <div class="story" onclick="openModal('story')">
+   <div class="story-ring"><div style="color:#f472b6">＋</div></div>
+   <small>Your Story</small>
+  </div>
+  ${data.stories.map((s,i)=>`
+   <div class="story">
+    <div class="story-ring"><div>${i+1}</div></div>
+    <small>${escapeHtml((s.text||'').slice(0,12))}</small>
+   </div>
+  `).join('')}
+ `;
  $('storyEmptyTitle').textContent=data.stories.length?'Your stories are ready':'No stories yet';
 }
 function renderCalls(){
@@ -488,48 +503,72 @@ function copyKey(){
 
 function openModal(type){
  modalType=type;
- const titles={newChat:'Start a New Chat',group:'Create Your Group',story:'Share a Story',newCall:'Start a Call',contact:'Add New Contact',profile:'Edit Profile'};
+ const titles={
+ group:'Create Your Group',
+ story:'Share a Story',
+ newCall:'Start a Call',
+ contact:'Add New Contact',
+ profile:'Edit Profile'
+ };
  const desc={
- newChat:'Choose one of your existing Nexora contacts.',
  group:'Create a group conversation.',
  story:'Write something you would like to share.',
  newCall:'Choose a contact to start a call.',
- contact:'Find people on Nexora using their unique account key.',
+ contact:'Enter the unique NEXORA KEY of the account you want to add. The account profile will be found automatically.',
  profile:'Update your profile information. Your NEXORA KEY will not change.'
  };
- $('modalTitle').textContent=titles[type];$('modalDescription').textContent=desc[type];
+ $('modalTitle').textContent=titles[type]||'Nexora';
+ $('modalDescription').textContent=desc[type]||'';
  const fields={
- newChat:`<label class="field-label">SELECT CONTACT</label><select id="modalInput"><option value="">Choose a contact</option>${data.contacts.map(c=>`<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)}</option>`).join('')}</select>`,
  group:'<label class="field-label">GROUP NAME</label><input id="modalInput" maxlength="35" placeholder="Enter your group name...">',
  story:'<label class="field-label">YOUR STORY</label><textarea id="modalInput" maxlength="250" placeholder="What is happening today?"></textarea>',
  newCall:`<label class="field-label">SELECT CONTACT</label><select id="modalInput"><option value="">Choose a contact</option>${data.contacts.map(c=>`<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)}</option>`).join('')}</select>`,
- contact:'<label class="field-label">NEXORA KEY</label><input id="modalInput" placeholder="NX-ABCD-1234" maxlength="12" autocomplete="off" autocapitalize="characters"><div class="info-note">Only the NEXORA KEY is required. The account name and profile will be retrieved automatically when online account lookup is connected.</div>',
+ contact:`
+  <label class="field-label">NEXORA KEY</label>
+  <input id="modalInput" placeholder="NX-ABCD-1234" maxlength="12" autocomplete="off" autocapitalize="characters">
+  <div class="info-note">Enter the account's NEXORA KEY. You don't need to enter their name or username. The profile will be retrieved automatically when the online account service is connected.</div>
+ `,
  profile:`<label class="field-label">DISPLAY NAME</label><input id="modalInput" maxlength="35" value="${escapeHtml(data.name)}" placeholder="Your display name"><label class="field-label">USERNAME</label><input id="modalExtra" maxlength="25" value="${escapeHtml(data.username)}" placeholder="Your username"><div class="info-note">Your NEXORA KEY stays the same when you edit your profile.</div>`
  };
  $('modalFields').innerHTML=fields[type]||'';
- $('modalConfirm').textContent={newChat:'Open Chat',group:'Create Group',story:'Share Story',newCall:'Continue',contact:'Find Account',profile:'Save Profile'}[type];
+ $('modalConfirm').textContent={
+ group:'Create Group',
+ story:'Share Story',
+ newCall:'Continue',
+ contact:'Find Account',
+ profile:'Save Profile'
+ }[type]||'Continue';
  $('overlay').classList.add('show');
  setTimeout(()=>$('modalInput')?.focus(),100);
 }
-function closeModal(){$('overlay').classList.remove('show');modalType=''}
+function closeModal(){
+ $('overlay').classList.remove('show');
+ modalType='';
+}
 function confirmModal(){
  const value=($('modalInput')?.value||'').trim();
+
  if(modalType==='contact'){
   const key=value.toUpperCase();
-  if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key)){toast('Invalid NEXORA KEY format');return}
-  if(key===data.key){toast('You cannot add your own account');return}
-  if(data.contacts.some(c=>c.key===key)){toast('This contact is already added');return}
+
+  if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key)){
+   toast('Invalid NEXORA KEY format');
+   return;
+  }
+  if(key===data.key){
+   toast('You cannot add your own account');
+   return;
+  }
+  if(data.contacts.some(c=>c.key===key)){
+   toast('This contact is already added');
+   return;
+  }
+
   closeModal();
-  toast('Account lookup needs the Nexora online service');
+  toast('Account lookup is not connected yet. Connect the Nexora database to find accounts.');
   return;
  }
- if(modalType==='newChat'){
-  if(!value){toast('Please select a contact');return}
-  const contact=data.contacts.find(c=>c.key===value);if(!contact)return;
-  let c=data.chats.find(x=>x.contactKey===value);
-  if(!c){c={id:newId(),name:contact.name,contactKey:value,group:false,unread:false,last:'New conversation',time:'Now',messages:[]};data.chats.unshift(c)}
-  closeModal();save();switchPage('chat');openChat(c.id);return;
- }
+
  if(modalType==='group'){
   if(!value){toast('Enter a group name');return}
   const c={id:newId(),name:value,group:true,unread:false,last:'Group created',time:'Now',messages:[]};
@@ -559,7 +598,12 @@ document.querySelectorAll('[data-call-filter]').forEach(btn=>{
   toast(btn.dataset.callFilter+' calls');
  });
 });
-updateProfile();renderChats();renderContacts();renderStories();renderCalls();
+
+updateProfile();
+renderChats();
+renderContacts();
+renderStories();
+renderCalls();
 if(window.innerWidth<=650)$('mobileChatList').classList.add('show');
 </script>
 </body>
