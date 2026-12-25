@@ -340,6 +340,39 @@ body{overflow:hidden}
 .mobile-nav button.active{color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899);box-shadow:0 5px 16px #ec489955}
 }
 </style>
+<style>
+.page.active[data-page="settings"]{position:fixed;inset:0;height:100dvh;z-index:15;background:var(--bg);animation:slideRight .35s cubic-bezier(.22,.8,.3,1)}
+.page[data-page="settings"] .page-content{flex:1;min-height:0;padding-bottom:30px}
+@keyframes slideRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.avatar img,.setting-icon img,.photo-preview img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.setting-icon,.avatar{overflow:hidden}
+.photo-preview{width:90px;height:90px;margin:14px auto;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:32px;font-weight:800;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+</style>
+<style>
+#profileView{position:fixed;inset:0;z-index:18;background:var(--bg);overflow:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s,visibility .35s}
+#profileView.show{transform:none;visibility:visible}
+.pv-head{display:flex;align-items:center;gap:18px;padding:18px;border-bottom:1px solid var(--line);font:700 21px Outfit}
+.pv-head button{background:none;border:0;font-size:24px}
+.pv-body{max-width:520px;margin:auto;padding-bottom:30px}
+.pv-photo{position:relative;width:150px;margin:26px auto}
+.pv-photo .photo-preview{width:150px;height:150px;margin:0;font-size:54px}
+.pv-photo label{position:absolute;right:0;bottom:0;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:21px;cursor:pointer;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+.pv-row{display:flex;gap:22px;width:100%;padding:15px 24px;background:none;border:0;text-align:left;align-items:center}
+.pv-row>span{width:26px;text-align:center;font-size:20px;color:var(--muted)}
+.pv-row div{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}
+.pv-row small{display:block;color:var(--muted);font-size:13px;margin-top:4px;white-space:pre-line}
+.pv-links{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 0 72px}
+.pv-links a{padding:8px 13px;border-radius:20px;font-size:12px;color:#fff;text-decoration:none;background:#8b5cf640}
+</style>
+<style>
+html.light{--bg:#f3f1fb;--panel:#fff;--line:#00000018;--muted:#5d5d78;--white:#1c1a2e}
+html.light .panel,html.light .main,html.light .mobile-chat-list,html.light .modal,html.light .setting-card,html.light .auth-card{background:#fff;color:#1c1a2e}
+html.light .search,html.light .modal input,html.light .modal textarea,html.light .modal select,html.light .compose-input{background:#eeecf7;color:#1c1a2e}
+html.light .search input{color:#1c1a2e}
+html.light .message:not(.mine) .bubble{background:#ebe8f7;color:#1c1a2e}
+html.light .message.mine .bubble,html.light .hero-banner,html.light .key-card,html.light .action-btn.primary,html.light .filter.active,html.light .nav.active .count{color:#fff}
+html.light .nav,html.light .filter:not(.active){color:#4d4b68}
+</style>
 </head>
 <body>
 <!-- LOGIN & REGISTER -->
@@ -410,7 +443,7 @@ body{overflow:hidden}
   <div class="section-label" style="margin-top:20px">PREFERENCES</div>
   <button class="nav" data-page="settings"><span class="nav-icon">⚙</span><span class="nav-label">Setting</span></button>
   <div class="sidebar-bottom">
-   <div class="profile-card"><div class="avatar" id="sideAvatar">N</div><div class="profile-info"><div class="profile-name" id="sideName">Nexora User</div><div class="profile-status">● Active now</div></div><button class="dots" style="background:none;border:0" onclick="openModal('profile')">•••</button></div>
+   <div class="profile-card"><div class="avatar" id="sideAvatar">N</div><div class="profile-info"><div class="profile-name" id="sideName">Nexora User</div><div class="profile-status">● Active now</div></div><button class="dots" style="background:none;border:0" onclick="openProfile()">•••</button></div>
   </div>
  </aside>
 
@@ -506,25 +539,25 @@ body{overflow:hidden}
   </section>
 
   <section class="page" data-page="settings">
-   <div class="page-heading"><h1>Settings <span style="color:#a78bfa">⚙</span></h1><div class="small-muted">Make Nexora feel like yours.</div></div>
+   <div class="page-heading"><button class="round-btn" style="margin-bottom:12px" onclick="event.stopPropagation();switchPage('chat')" aria-label="Kembali">‹</button><h1>Settings <span style="color:#a78bfa">⚙</span></h1><div class="small-muted">Make Nexora feel like yours.</div></div>
    <div class="page-content">
     <div class="hero-banner"><h2>Your space. Your style.</h2><p>Manage your account, privacy, notifications, and app preferences.</p></div>
     <div class="section-title">Account</div>
     <div class="setting-card">
-     <div class="setting-item" onclick="openModal('profile')"><div class="setting-icon" style="background:#8b5cf630">👤</div><div><strong>Profile</strong><small>Manage your profile information</small></div><span class="arrow">›</span></div>
-     <div class="setting-item" onclick="toast('Privacy settings will be connected to your account service')"><div class="setting-icon" style="background:#22d3ee25">🔒</div><div><strong>Privacy</strong><small>Control who can contact you</small></div><span class="arrow">›</span></div>
-     <div class="setting-item" onclick="toast('Security settings will be available with authentication')"><div class="setting-icon" style="background:#34d39925">🛡️</div><div><strong>Security</strong><small>Manage your account security</small></div><span class="arrow">›</span></div>
+     <div class="setting-item" onclick="openProfile()"><div class="setting-icon" id="settingAvatar" style="background:#8b5cf630">👤</div><div><strong>Profile</strong><small>Manage your profile information</small></div><span class="arrow">›</span></div>
+     <div class="setting-item" onclick="openPrivacy()"><div class="setting-icon" style="background:#22d3ee25">🔒</div><div><strong>Privacy</strong><small>Control who can contact you</small></div><span class="arrow">›</span></div>
+     <div class="setting-item" onclick="openSecurity()"><div class="setting-icon" style="background:#34d39925">🛡️</div><div><strong>Security</strong><small>Manage your account security</small></div><span class="arrow">›</span></div>
     </div>
     <div class="section-title">Preferences</div>
     <div class="setting-card">
-     <div class="setting-item" onclick="toggleSetting(this)"><div class="setting-icon" style="background:#fb923c25">🔔</div><div><strong>Notifications</strong><small>Messages and call alerts</small></div><div class="toggle on"></div></div>
-     <div class="setting-item" onclick="toggleSetting(this)"><div class="setting-icon" style="background:#ec489925">🎨</div><div><strong>Appearance</strong><small>Dark mode</small></div><div class="toggle on"></div></div>
-     <div class="setting-item" onclick="toast('Language settings are coming soon')"><div class="setting-icon" style="background:#60a5fa25">🌐</div><div><strong>Language</strong><small>English</small></div><span class="arrow">›</span></div>
+     <div class="setting-item" id="notifRow" onclick="toggleNotif()"><div class="setting-icon" style="background:#fb923c25">🔔</div><div><strong>Notifications</strong><small>Messages and call alerts</small></div><div class="toggle on"></div></div>
+     <div class="setting-item" id="themeRow" onclick="toggleTheme()"><div class="setting-icon" style="background:#ec489925">🎨</div><div><strong>Appearance</strong><small>Dark mode</small></div><div class="toggle on"></div></div>
+     <div class="setting-item" onclick="toggleLang()"><div class="setting-icon" style="background:#60a5fa25">🌐</div><div><strong>Language</strong><small id="langName">English</small></div><span class="arrow">›</span></div>
     </div>
     <div class="section-title">Session</div>
     <div class="setting-card"><div class="setting-item" onclick="logoutNexora()"><div class="setting-icon" style="background:#f472b625">⇥</div><div><strong>Logout</strong><small>Keluar dari akun ini</small></div><span class="arrow">›</span></div></div>
     <div class="section-title">About</div>
-    <div class="setting-card"><div class="setting-item" onclick="toast('Nexora — Connect Beyond Limits')"><div class="setting-icon" style="background:#a78bfa25">✦</div><div><strong>About Nexora</strong><small>Version 2.0 • Preview</small></div><span class="arrow">›</span></div></div>
+    <div class="setting-card"><div class="setting-item" onclick="openAbout()"><div class="setting-icon" style="background:#a78bfa25">✦</div><div><strong>About Nexora</strong><small>Version 2.0 • Preview</small></div><span class="arrow">›</span></div></div>
    </div>
   </section>
 
@@ -538,6 +571,18 @@ body{overflow:hidden}
  </main>
 </div>
 
+<div id="profileView">
+ <div class="pv-head"><button onclick="closeProfile()" aria-label="Kembali">←</button>Profil</div>
+ <div class="pv-body">
+  <div class="pv-photo"><div class="photo-preview" id="photoPreview"></div><label>📷<input type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></label></div>
+  <button class="pv-row" onclick="editField('display_name')"><span>👤</span><div>Display Name<small id="pvName"></small></div></button>
+  <div class="pv-row"><span>@</span><div>Username<small id="pvUser"></small></div></div>
+  <button class="pv-row" onclick="editField('bio')"><span>ⓘ</span><div>Bio<small id="pvBio"></small></div></button>
+  <button class="pv-row" onclick="copyKey()"><span>🔑</span><div>Nexora Key (ketuk untuk salin)<small id="pvKey"></small></div></button>
+  <button class="pv-row" onclick="editField('links')"><span>🔗</span><div>Link<small>Ketuk untuk tambah atau ubah</small></div></button>
+  <div class="pv-links" id="pvLinks"></div>
+ </div>
+</div>
 <div class="modal-overlay" id="overlay" onclick="if(event.target===this)closeModal()">
  <div class="modal">
   <h2 id="modalTitle">Add Contact</h2>
@@ -607,10 +652,159 @@ function toast(msg){
  const el=$('toast');el.textContent=msg;el.classList.add('show');
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
 }
+function avatarHtml(){
+ return data.avatar?'<img src="'+escapeHtml(data.avatar)+'" alt="Foto profil">':escapeHtml((data.name||'N').charAt(0).toUpperCase());
+}
+async function uploadPhoto(input){
+ const file=input.files[0];
+ if(!file)return;
+ input.disabled=true;
+ try{
+  toast('Mengunggah foto...');
+  const img=await createImageBitmap(file);
+  const side=Math.min(img.width,img.height);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=320;
+  canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);
+  const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.85));
+  const {data:u,error:userError}=await sb.auth.getUser();
+  if(userError)throw userError;
+  const path=u.user.id+'/avatar.jpg';
+  const bucket=sb.storage.from('avatars');
+  const {error:uploadError}=await bucket.upload(path,blob,{upsert:true,contentType:'image/jpeg'});
+  if(uploadError)throw uploadError;
+  const url=bucket.getPublicUrl(path).data.publicUrl+'?v='+Date.now();
+  const {error}=await sb.from('profiles').update({avatar_url:url}).eq('id',u.user.id).select('id').single();
+  if(error)throw error;
+  data.avatar=url;
+  save();
+  if($('photoPreview'))$('photoPreview').innerHTML=avatarHtml();
+  toast('Foto profil diperbarui');
+ }catch(error){
+  toast('Gagal: '+error.message);
+ }
+ input.disabled=false;
+}
+const PLATFORMS={tiktok:['TikTok','https://tiktok.com/@'],instagram:['Instagram','https://instagram.com/'],youtube:['YouTube','https://youtube.com/@'],facebook:['Facebook','https://facebook.com/'],x:['X','https://x.com/']};
+let editing='';
+function openProfile(){renderProfile();$('profileView').classList.add('show')}
+function closeProfile(){$('profileView').classList.remove('show')}
+function renderProfile(){
+ $('photoPreview').innerHTML=avatarHtml();
+ $('pvName').textContent=data.name;
+ $('pvUser').textContent='@'+data.username;
+ $('pvBio').textContent=data.bio||'Atur bio';
+ $('pvKey').textContent=prefs.hideKey?'NX-••••-••••':data.key;
+ $('pvLinks').innerHTML=Object.entries(PLATFORMS).filter(([k])=>/^https:\/\//.test(data.links?.[k]||'')).map(([k,p])=>'<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(data.links[k])+'">'+p[0]+'</a>').join('');
+}
+function editField(field){
+ editing=field;modalType='pedit';
+ $('modalTitle').textContent={display_name:'Display Name',bio:'Bio',links:'Link'}[field];
+ $('modalDescription').textContent=field==='links'?'Isi username atau link lengkap. Kosongkan untuk menghapus.':'';
+ $('modalFields').innerHTML=field==='links'
+  ?Object.entries(PLATFORMS).map(([k,p])=>'<input id="link_'+k+'" maxlength="200" placeholder="'+p[0]+'" value="'+escapeHtml(data.links?.[k]||'')+'">').join('')
+  :field==='bio'
+  ?'<textarea id="modalInput" maxlength="150">'+escapeHtml(data.bio||'')+'</textarea>'
+  :'<input id="modalInput" maxlength="40" value="'+escapeHtml(data.name)+'">';
+ $('modalConfirm').textContent='Simpan';
+ $('overlay').classList.add('show');
+}
+async function saveField(){
+ const field=editing;
+ let value=($('modalInput')?.value||'').trim();
+ if(field==='display_name'&&!value){toast('Nama tidak boleh kosong');return}
+ if(field==='links'){
+  value={};
+  for(const [k,p] of Object.entries(PLATFORMS)){
+   const text=$('link_'+k).value.trim();
+   if(text)value[k]=/^https:\/\//i.test(text)?text:p[1]+encodeURIComponent(text.replace(/^@/,''));
+  }
+ }
+ try{
+  const {data:u,error:userError}=await sb.auth.getUser();
+  if(userError)throw userError;
+  const {error}=await sb.from('profiles').update({[field]:value}).eq('id',u.user.id).select('id').single();
+  if(error)throw error;
+  data[field==='display_name'?'name':field]=value;
+  closeModal();save();toast('Profil disimpan');
+ }catch(error){toast('Gagal: '+error.message)}
+}
+let prefs={notif:false,light:false,lang:'en',hideKey:false};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('nexora_prefs'))||{})}catch(e){}
+function savePrefs(){try{localStorage.setItem('nexora_prefs',JSON.stringify(prefs))}catch(e){}applyPrefs()}
+function applyPrefs(){
+ document.documentElement.classList.toggle('light',prefs.light);
+ document.querySelector('#notifRow .toggle').classList.toggle('on',prefs.notif);
+ document.querySelector('#themeRow .toggle').classList.toggle('on',!prefs.light);
+ document.querySelector('#themeRow small').textContent=prefs.light?'Light mode':'Dark mode';
+}
+async function toggleNotif(){
+ if(!prefs.notif){
+  if(!('Notification' in window)){toast('Browser ini tidak mendukung notifikasi. Coba buka di Chrome.');return}
+  if(await Notification.requestPermission()!=='granted'){toast('Izin notifikasi ditolak');return}
+ }
+ prefs.notif=!prefs.notif;savePrefs();
+ toast(prefs.notif?'Izin aktif. Notifikasi pesan menyusul setelah chat online.':'Notifikasi dimatikan');
+}
+function toggleTheme(){prefs.light=!prefs.light;savePrefs()}
+function toggleLang(){prefs.lang=prefs.lang==='id'?'en':'id';savePrefs();location.reload()}
+function openPanel(title,desc,html,button='Tutup',type='info'){
+ modalType=type;
+ $('modalTitle').textContent=title;$('modalDescription').textContent=desc;
+ $('modalFields').innerHTML=html;$('modalConfirm').textContent=button;
+ $('overlay').classList.add('show');
+}
+function openPrivacy(){
+ openPanel('Privacy','Pengaturan ini berlaku di perangkat ini.',
+ '<button class="action-btn" style="width:100%;margin-top:12px" onclick="prefs.hideKey=!prefs.hideKey;savePrefs();updateProfile();openPrivacy()">'+(prefs.hideKey?'Tampilkan':'Sembunyikan')+' Nexora Key di layar</button><button class="action-btn" style="width:100%;margin-top:10px" onclick="clearLocal()">Hapus chat dan story di perangkat ini</button>');
+}
+function clearLocal(){
+ if(!confirm('Hapus semua chat, grup, dan story di perangkat ini?'))return;
+ data.chats=[];data.stories=[];data.calls=[];activeChat=null;save();closeModal();toast('Data lokal dihapus');
+}
+function openSecurity(){
+ openPanel('Security','Ganti password akunmu.',
+ '<input type="password" id="oldPass" placeholder="Password lama" autocomplete="current-password"><input type="password" id="newPass" placeholder="Password baru (8-72 karakter)" autocomplete="new-password"><input type="password" id="newPass2" placeholder="Ulangi password baru" autocomplete="new-password"><button class="action-btn" style="width:100%;margin-top:12px" onclick="logoutAll()">Logout dari semua perangkat</button>','Ganti Password','pass');
+}
+async function changePassword(){
+ const old=$('oldPass').value,next=$('newPass').value;
+ if(next.length<8||next.length>72){toast('Password baru harus 8-72 karakter');return}
+ if(next!==$('newPass2').value){toast('Konfirmasi password tidak cocok');return}
+ try{
+  const {data:u,error:userError}=await sb.auth.getUser();
+  if(userError)throw userError;
+  const check=await sb.auth.signInWithPassword({email:u.user.email,password:old});
+  if(check.error){toast('Password lama salah');return}
+  const {error}=await sb.auth.updateUser({password:next});
+  if(error)throw error;
+  closeModal();toast('Password berhasil diganti');
+ }catch(error){toast('Gagal: '+error.message)}
+}
+async function logoutAll(){
+ if(!confirm('Logout dari semua perangkat?'))return;
+ const {error}=await sb.auth.signOut({scope:'global'});
+ if(error){toast(error.message);return}
+ location.reload();
+}
+function openAbout(){openPanel('About Nexora','Nexora, Connect Beyond Limits. Versi 2.0 (preview). Chat, grup, story, dan panggilan belum terhubung antar pengguna.','')}
+function translateUI(){
+ if(prefs.lang!=='id')return;
+ const words={'Stories':'Cerita','Call':'Panggilan','Calls':'Panggilan','Contacts':'Kontak','Setting':'Setelan','Settings':'Setelan','Account':'Akun','Preferences':'Preferensi','About':'Tentang','Session':'Sesi','Profile':'Profil','Privacy':'Privasi','Security':'Keamanan','Notifications':'Notifikasi','Appearance':'Tampilan','Language':'Bahasa','Logout':'Keluar','About Nexora':'Tentang Nexora','Manage your profile information':'Kelola informasi profilmu','Control who can contact you':'Atur privasimu','Manage your account security':'Kelola keamanan akunmu','Messages and call alerts':'Pemberitahuan pesan dan panggilan','Your space. Your style.':'Ruangmu. Gayamu.','Manage your account, privacy, notifications, and app preferences.':'Kelola akun, privasi, notifikasi, dan preferensi.','Make Nexora feel like yours.':'Jadikan Nexora milikmu.','Messages':'Pesan','Your conversations':'Percakapanmu','All':'Semua','Unread':'Belum dibaca','Groups':'Grup','Recent Stories':'Cerita Terbaru','Call History':'Riwayat Panggilan','My Contacts':'Kontak Saya'};
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  if(node.parentElement.closest('script,style,#profileView,.chat-list,#messages'))continue;
+  const text=node.nodeValue.trim();
+  if(Object.hasOwn(words,text))node.nodeValue=node.nodeValue.replace(text,words[text]);
+ }
+ $('langName').textContent='Indonesia';
+}
 function updateProfile(){
+ renderProfile();
  $('sideName').textContent=data.name;
- $('sideAvatar').textContent=(data.name||'N').charAt(0).toUpperCase();
- $('myKey').textContent=data.key;
+ $('sideAvatar').innerHTML=avatarHtml();
+ $('settingAvatar').innerHTML=data.avatar?avatarHtml():'👤';
+ $('myKey').textContent=prefs.hideKey?'NX-••••-••••':data.key;
 }
 function switchPage(name){
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===name));
@@ -767,7 +961,7 @@ function openModal(type){
   <input id="modalInput" placeholder="NX-ABCD-1234" maxlength="12" autocomplete="off" autocapitalize="characters">
   <div class="info-note">Enter the account's NEXORA KEY. You don't need to enter their name or username. The profile will be retrieved automatically when the online account service is connected.</div>
  `,
- profile:`<label class="field-label">DISPLAY NAME</label><input id="modalInput" maxlength="35" value="${escapeHtml(data.name)}" placeholder="Your display name"><label class="field-label">USERNAME</label><input id="modalExtra" readonly maxlength="25" value="${escapeHtml(data.username)}" placeholder="Your username"><div class="info-note">Your NEXORA KEY stays the same when you edit your profile.</div>`
+ profile:`<div class="photo-preview" id="photoPreview">${avatarHtml()}</div><label class="field-label">GANTI FOTO</label><input type="file" accept="image/*" onchange="uploadPhoto(this)"><label class="field-label">DISPLAY NAME</label><input id="modalInput" maxlength="35" value="${escapeHtml(data.name)}" placeholder="Your display name"><label class="field-label">USERNAME</label><input id="modalExtra" readonly maxlength="25" value="${escapeHtml(data.username)}" placeholder="Your username"><div class="info-note">Your NEXORA KEY stays the same when you edit your profile.</div>`
  };
  $('modalFields').innerHTML=fields[type]||'';
  $('modalConfirm').textContent={
@@ -785,6 +979,9 @@ function closeModal(){
  modalType='';
 }
 function confirmModal(){
+ if(modalType==='pass'){changePassword();return}
+ if(modalType==='info'){closeModal();return}
+ if(modalType==='pedit'){saveField();return}
  const value=($('modalInput')?.value||'').trim();
 
  if(modalType==='contact'){
@@ -1119,8 +1316,12 @@ async function loadAccount(user,fallbackKey=''){
  try{saved=JSON.parse(localStorage.getItem(STORAGE))}catch(e){}
  data=Object.assign(defaultData(),saved||{});
  data.key=key;
+ data.avatar=profile?.avatar_url||'';
  data.username=profile?.usn||'';
- data.name=data.customName||profile?.display_name||data.username||'Nexora User';
+ data.name=profile?.display_name||data.username||'Nexora User';
+ const {data:extra}=await sb.from('profiles').select('bio,links').eq('id',user.id).maybeSingle();
+ data.bio=extra?.bio||'';
+ data.links=extra?.links||{};
  activeChat=null;
  $('authScreen').style.display='none';
  $('app').classList.remove('auth-hidden');
@@ -1142,6 +1343,8 @@ async function startNexora(){
   showAuthMessage('Sesi tidak dapat dipulihkan: '+error.message);
  }
 }
+applyPrefs();
+translateUI();
 startNexora();
 </script>
 </body>
