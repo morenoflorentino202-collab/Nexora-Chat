@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6,605 +5,2233 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#111126">
 <title>Nexora — Connect Beyond Limits</title>
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
 :root{
---bg:#101020;--panel:#19192d;--panel2:#202039;--line:rgba(255,255,255,.075);
---muted:#9292b0;--white:#f7f5ff;--purple:#a78bfa;--pink:#f472b6;
---blue:#60a5fa;--cyan:#22d3ee;--green:#34d399;--orange:#fb923c
+  --bg:#101020;
+  --panel:#19192d;
+  --panel2:#202039;
+  --panel3:#292944;
+  --purple:#8b5cf6;
+  --pink:#ec4899;
+  --cyan:#38bdf8;
+  --text:#f7f5ff;
+  --muted:#9292b0;
+  --border:#ffffff13;
+  --gradient:linear-gradient(120deg,#8b5cf6,#d946ef,#ec4899);
 }
+
 *{box-sizing:border-box}
+
 body{
-margin:0;background:radial-gradient(ellipse at 10% 0%,rgba(139,92,246,.15),transparent 35%),radial-gradient(ellipse at 100% 100%,rgba(34,211,238,.09),transparent 35%),var(--bg);
-color:var(--white);font-family:'DM Sans',sans-serif;min-height:100vh;overflow:hidden
+  margin:0;
+  background:
+    radial-gradient(circle at 10% 0%,#6638a622,transparent 30%),
+    radial-gradient(circle at 100% 100%,#d946ef12,transparent 35%),
+    var(--bg);
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  overflow:hidden;
 }
-button,input,textarea,select{font:inherit}
-button{cursor:pointer;color:inherit}
-.app{height:100dvh;display:grid;grid-template-columns:220px 340px minmax(0,1fr);padding:13px;gap:13px;max-width:1800px;margin:auto}
-.panel{background:rgba(25,25,45,.92);border:1px solid var(--line);border-radius:23px;min-width:0;overflow:hidden}
-.sidebar{display:flex;flex-direction:column;padding:22px 15px}
-.brand{display:flex;align-items:center;gap:11px;padding:0 5px 30px}
-.logo{width:43px;height:43px;border-radius:15px;background:linear-gradient(135deg,#8b5cf6,#ec4899 65%,#22d3ee);display:grid;place-items:center;font-size:22px;box-shadow:0 7px 24px #8b5cf655}
-.brand-name{font-family:Outfit;font-weight:800;font-size:23px;letter-spacing:1px}
-.brand-sub{font-size:10px;color:var(--muted);margin-top:2px}
-.section-label{font-size:10px;letter-spacing:1.8px;color:#777793;font-weight:800;padding:10px 12px}
-.nav{display:flex;align-items:center;gap:13px;padding:13px 14px;border-radius:14px;margin:3px 0;color:#aaaac2;transition:.2s;border:1px solid transparent;background:transparent;text-align:left;width:100%;font-weight:600}
-.nav:hover{background:#ffffff0b;color:white;transform:translateX(3px)}
-.nav.active{color:white;background:linear-gradient(110deg,#8156e844,#d946ef24);border-color:#a78bfa35;box-shadow:inset 3px 0 #a78bfa}
-.nav-icon{width:22px;text-align:center;font-size:18px}
-.nav .count{margin-left:auto;background:#ec4899;color:white;border-radius:20px;padding:3px 7px;font-size:10px}
+
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+/* AUTH */
+
+.auth-screen{
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  background:
+    radial-gradient(circle at 20% 20%,#6336ba66,transparent 40%),
+    radial-gradient(circle at 90% 90%,#d946ef33,transparent 40%),
+    #101020;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+  overflow:auto;
+}
+
+.auth-card{
+  width:100%;
+  max-width:430px;
+  background:#19192df5;
+  border:1px solid #ffffff20;
+  border-radius:27px;
+  padding:28px;
+  box-shadow:0 25px 90px #0009;
+}
+
+.logo{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  font-family:Outfit,sans-serif;
+  font-weight:800;
+  font-size:25px;
+}
+
+.logo-icon{
+  width:43px;
+  height:43px;
+  border-radius:15px;
+  display:grid;
+  place-items:center;
+  background:var(--gradient);
+  box-shadow:0 5px 25px #a855f755;
+  font-size:22px;
+}
+
+.auth-heading{
+  margin-top:28px;
+}
+
+.auth-heading h1{
+  font:800 28px Outfit,sans-serif;
+  margin:0 0 8px;
+}
+
+.auth-heading p{
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.7;
+  margin:0;
+}
+
+.auth-tabs{
+  display:flex;
+  gap:8px;
+  margin:23px 0;
+  padding:5px;
+  background:#101020;
+  border-radius:13px;
+}
+
+.auth-tabs button{
+  flex:1;
+  padding:12px;
+  color:var(--muted);
+  background:transparent;
+  border:0;
+  border-radius:10px;
+  font-weight:700;
+}
+
+.auth-tabs button.active{
+  color:white;
+  background:var(--gradient);
+}
+
+.auth-form{display:none}
+.auth-form.active{display:block}
+
+.field-label{
+  display:block;
+  margin:14px 0 7px;
+  font-size:12px;
+  color:#c9c6df;
+  font-weight:700;
+}
+
+.auth-input{
+  width:100%;
+  padding:14px;
+  color:white;
+  background:#101020;
+  border:1px solid #ffffff20;
+  border-radius:12px;
+  outline:none;
+}
+
+.auth-input:focus{border-color:#a78bfa}
+
+.auth-submit{
+  width:100%;
+  padding:15px;
+  margin-top:21px;
+  border:0;
+  border-radius:13px;
+  color:white;
+  font-weight:800;
+  background:var(--gradient);
+  box-shadow:0 7px 25px #a855f733;
+}
+
+.auth-message{
+  margin-top:13px;
+  font-size:12px;
+  line-height:1.6;
+  color:#f9a8d4;
+  overflow-wrap:anywhere;
+}
+
+.auth-key{
+  display:none;
+  padding:15px;
+  margin-top:15px;
+  text-align:center;
+  background:#101020;
+  border:1px dashed #a78bfa;
+  border-radius:12px;
+  font-weight:800;
+  letter-spacing:2px;
+  overflow-wrap:anywhere;
+}
+
+.auth-note{
+  color:#777792;
+  font-size:11px;
+  line-height:1.6;
+  text-align:center;
+  margin-top:20px;
+}
+
+.app.auth-hidden{display:none!important}
+
+/* MAIN APP */
+
+.app{
+  height:100dvh;
+  display:grid;
+  grid-template-columns:220px 340px minmax(0,1fr);
+  padding:13px;
+  gap:13px;
+  max-width:1800px;
+  margin:auto;
+}
+
+.sidebar,.chat-list,.main-content{
+  min-height:0;
+  background:#19192df2;
+  border:1px solid var(--border);
+  border-radius:22px;
+  overflow:hidden;
+}
+
+.sidebar{
+  padding:22px 15px;
+  display:flex;
+  flex-direction:column;
+}
+
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 8px;
+  margin-bottom:35px;
+}
+
+.brand-symbol{
+  width:39px;
+  height:39px;
+  border-radius:13px;
+  background:var(--gradient);
+  display:grid;
+  place-items:center;
+  font-size:20px;
+}
+
+.brand-name{
+  font:800 23px Outfit;
+  letter-spacing:-1px;
+}
+
+.brand-name span{color:#d946ef}
+
+.nav-label{
+  color:#686883;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:1.5px;
+  padding:0 12px;
+  margin:13px 0;
+}
+
+.nav-btn{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  width:100%;
+  border:0;
+  padding:13px 14px;
+  margin:3px 0;
+  border-radius:13px;
+  color:#aaa9c5;
+  background:transparent;
+  text-align:left;
+  font-weight:600;
+  transition:.2s;
+}
+
+.nav-btn:hover{
+  background:#ffffff09;
+  color:white;
+}
+
+.nav-btn.active{
+  background:linear-gradient(100deg,#8b5cf633,#d946ef20);
+  color:white;
+  border:1px solid #a78bfa28;
+}
+
+.nav-icon{
+  font-size:19px;
+  width:23px;
+  text-align:center;
+}
+
 .sidebar-bottom{margin-top:auto}
-.profile-card{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#8b5cf620,#ec489920);border:1px solid #ffffff12;border-radius:16px;padding:11px}
-.avatar{width:39px;height:39px;flex-shrink:0;border-radius:14px;display:grid;place-items:center;font-weight:800;color:white;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
-.profile-name{font-size:12px;font-weight:700}
-.profile-status{font-size:10px;color:var(--green);margin-top:3px}
-.dots{margin-left:auto;color:#aaa}
-.middle{display:flex;flex-direction:column}
-.middle-head{padding:23px 19px 14px}
-.topline{display:flex;align-items:center;justify-content:space-between}
-h1{font:700 23px Outfit;margin:0}
-.small-muted{font-size:11px;color:var(--muted);margin-top:5px}
-.round-btn{width:37px;height:37px;border-radius:12px;border:1px solid var(--line);background:#ffffff09;font-size:17px;transition:.2s}
-.round-btn:hover{background:#a78bfa30;transform:translateY(-2px)}
-.search{display:flex;align-items:center;gap:9px;background:#101020;border:1px solid var(--line);padding:11px 13px;border-radius:13px;margin-top:19px}
-.search input{background:none;border:0;outline:0;color:white;width:100%;font-size:12px}
-.search input::placeholder{color:#77778f}
-.filters{display:flex;gap:7px;margin-top:14px}
-.filter{border:1px solid var(--line);background:transparent;color:#a4a4bd;padding:7px 13px;border-radius:20px;font-size:10px}
-.filter.active{background:linear-gradient(100deg,#8b5cf6,#c026d3);border-color:transparent;color:white}
-.chat-list{overflow-y:auto;padding:5px 10px 15px;flex:1}
-.chat-item{display:flex;gap:11px;padding:13px 10px;border-radius:16px;align-items:center;cursor:pointer;border:1px solid transparent;transition:.2s}
-.chat-item:hover{background:#ffffff09}
-.chat-item.active{background:linear-gradient(110deg,#8b5cf626,#ec489915);border-color:#a78bfa30}
-.chat-avatar{width:46px;height:46px;flex-shrink:0;border-radius:16px;display:grid;place-items:center;font-size:17px;font-weight:800;position:relative;color:white}
-.online-dot{position:absolute;width:11px;height:11px;border:2px solid #19192d;background:#34d399;border-radius:50%;right:-1px;bottom:-1px}
-.chat-info{min-width:0;flex:1}
-.chat-title{display:flex;justify-content:space-between;gap:5px;font-size:12px;font-weight:700}
-.chat-time{font-size:9px;color:#8585a2;font-weight:400;white-space:nowrap}
-.chat-preview{font-size:10px;color:#9292ad;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.unread{background:#a78bfa;color:#171329;border-radius:20px;padding:3px 6px;font-size:9px;font-weight:800}
-.main{position:relative;display:flex;flex-direction:column;min-width:0}
-.page{display:none;flex-direction:column;height:100%;min-height:0;animation:appear .25s ease}
-.page.active{display:flex}
-@keyframes appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-.main-header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 23px;border-bottom:1px solid var(--line);flex-shrink:0}
-.header-user{display:flex;align-items:center;gap:11px}
-.header-title{font-weight:700;font-size:13px}
-.header-sub{font-size:10px;color:var(--green);margin-top:4px}
-.header-actions{display:flex;gap:8px}
-.action-btn{border:1px solid var(--line);background:#ffffff09;border-radius:11px;padding:9px 12px;font-size:11px;font-weight:700}
-.action-btn.primary{background:linear-gradient(110deg,#8b5cf6,#d946ef);border:0;box-shadow:0 5px 18px #8b5cf633}
-.action-btn:hover{filter:brightness(1.2);transform:translateY(-1px)}
-.chat-area{flex:1;overflow:auto;padding:25px;display:flex;flex-direction:column;gap:15px}
-.date-line{text-align:center;color:#777792;font-size:10px;margin:5px 0 15px}
-.message{display:flex;align-items:flex-end;gap:8px;max-width:75%}
-.message.mine{align-self:flex-end;flex-direction:row-reverse}
-.message .bubble{padding:12px 15px;border-radius:16px 16px 16px 4px;background:#292943;font-size:12px;line-height:1.6;color:#efedff;overflow-wrap:anywhere}
-.message.mine .bubble{background:linear-gradient(135deg,#8056e9,#c044c5);border-radius:16px 16px 4px 16px}
-.msg-time{font-size:9px;color:#aaa6c5;text-align:right;margin-top:5px}
-.chat-compose{padding:14px 20px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px}
-.compose-input{flex:1;background:#101020;border:1px solid var(--line);border-radius:14px;padding:13px;color:white;outline:none;font-size:12px;min-width:0}
-.compose-input:focus{border-color:#a78bfa}
-.send-btn{width:43px;height:43px;border:0;border-radius:14px;background:linear-gradient(135deg,#8b5cf6,#ec4899);font-size:17px}
-.empty{margin:auto;text-align:center;max-width:380px;padding:30px}
-.empty-art{width:130px;height:130px;margin:0 auto 22px;border-radius:38px;display:grid;place-items:center;font-size:55px;background:linear-gradient(135deg,#8b5cf644,#ec489944,#22d3ee33);border:1px solid #ffffff16;box-shadow:0 20px 60px #8b5cf622}
-.empty h2{font:700 23px Outfit;margin:0 0 9px}
-.empty p{font-size:12px;line-height:1.8;color:var(--muted)}
-.page-heading{padding:25px 25px 15px}
-.page-heading h1{font-size:25px}
-.page-content{padding:5px 25px 25px;overflow:auto}
-.hero-banner{padding:23px;border-radius:21px;background:linear-gradient(115deg,#6536ba,#b13e9d 60%,#2769a9);position:relative;overflow:hidden;margin-bottom:20px}
-.hero-banner:after{content:"✦";position:absolute;right:25px;top:0;font-size:100px;color:#ffffff20}
-.hero-banner h2{font:700 21px Outfit;margin:0 0 7px}
-.hero-banner p{font-size:11px;color:#ffffffc9;max-width:270px;line-height:1.6}
-.hero-banner button{background:#fff;color:#6336a8;border:0;border-radius:10px;padding:10px 15px;font-size:11px;font-weight:800}
-.story-row{display:flex;gap:17px;overflow-x:auto;padding:15px 2px 22px}
-.story{min-width:66px;text-align:center;cursor:pointer}
-.story-ring{width:62px;height:62px;padding:3px;border-radius:50%;background:linear-gradient(135deg,#f472b6,#8b5cf6,#22d3ee);margin:auto}
-.story-ring>div{height:100%;border-radius:50%;background:#202039;border:3px solid #202039;display:grid;place-items:center;font-size:22px}
-.story small{display:block;margin-top:8px;color:#aaaac1;font-size:10px}
-.call-tabs{display:flex;gap:8px;margin:17px 0}
-.call-row,.contact-row{display:flex;align-items:center;gap:13px;padding:14px 12px;border-bottom:1px solid var(--line)}
-.call-row .detail,.contact-row .detail{flex:1}
-.call-row strong,.contact-row strong{font-size:12px}
-.call-row small,.contact-row small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
-.call-icon{width:37px;height:37px;border-radius:13px;display:grid;place-items:center;background:#34d39920;color:#34d399}
-.section-title{font:700 15px Outfit;margin:16px 0 12px}
-.setting-card{background:#202039;border:1px solid var(--line);border-radius:17px;margin:12px 0;overflow:hidden}
-.setting-item{display:flex;align-items:center;gap:13px;padding:16px;border-bottom:1px solid var(--line);cursor:pointer}
-.setting-item:last-child{border:0}
-.setting-item:hover{background:#ffffff08}
-.setting-icon{width:37px;height:37px;border-radius:12px;display:grid;place-items:center;font-size:17px}
-.setting-item strong{font-size:12px}
-.setting-item small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-.setting-item .arrow{margin-left:auto;color:#77778f}
-.toggle{margin-left:auto;width:37px;height:21px;background:#45455f;border-radius:20px;padding:3px;cursor:pointer}
-.toggle:after{content:"";display:block;width:15px;height:15px;background:white;border-radius:50%;transition:.2s}
-.toggle.on{background:#8b5cf6}
-.toggle.on:after{transform:translateX(16px)}
-.key-card{background:linear-gradient(120deg,#6d43b9,#a844a5 60%,#2776a1);border-radius:20px;padding:20px;margin-bottom:20px}
-.key-card h2{font:700 18px Outfit;margin:0 0 7px}
-.key-card p{font-size:11px;color:#ffffffc9;line-height:1.6}
-.key-display{background:#15132955;border:1px dashed #ffffff80;border-radius:12px;padding:14px;text-align:center;font:800 18px Outfit;letter-spacing:2px;margin:13px 0}
-.key-copy{background:white;color:#6336a8;border:0;border-radius:10px;padding:9px 14px;font-size:11px;font-weight:800}
-.field-label{font-size:10px;color:#c4b5fd;font-weight:800;letter-spacing:1.5px;display:block;margin-top:15px}
-.info-note{font-size:10px;color:var(--muted);line-height:1.7;margin-top:10px}
-.modal-overlay{position:fixed;inset:0;background:#070711c9;backdrop-filter:blur(9px);z-index:20;display:none;align-items:center;justify-content:center;padding:18px}
-.modal-overlay.show{display:flex}
-.modal{width:100%;max-width:390px;background:#202039;border:1px solid #ffffff18;border-radius:23px;padding:23px;box-shadow:0 25px 100px #0009;animation:appear .2s ease}
-.modal h2{font:700 21px Outfit;margin:0 0 7px}
-.modal p{font-size:11px;color:var(--muted);line-height:1.6}
-.modal input,.modal textarea,.modal select{width:100%;background:#111126;border:1px solid var(--line);border-radius:12px;padding:13px;color:white;outline:none;margin-top:12px;font-size:12px}
-.modal input:focus,.modal textarea:focus,.modal select:focus{border-color:#a78bfa}
-.modal textarea{resize:vertical;min-height:90px}
-.modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:19px}
-.modal-actions button{padding:11px 17px;border-radius:11px;border:1px solid var(--line);background:#ffffff0c;font-size:11px}
-.modal-actions .confirm{background:linear-gradient(110deg,#8b5cf6,#d946ef);border:0;font-weight:700}
-.toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#282844;border:1px solid #a78bfa55;border-radius:13px;padding:12px 18px;font-size:11px;z-index:50;transition:.25s;box-shadow:0 10px 35px #0008;max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.mobile-top,.mobile-nav{display:none}
-@media(max-width:900px){
-.app{grid-template-columns:75px 280px minmax(0,1fr);padding:8px;gap:8px}
-.sidebar{padding:18px 9px}
-.brand{justify-content:center;padding:0 0 25px}
-.brand-text,.section-label,.nav-label,.profile-card .profile-info,.profile-card .dots{display:none}
-.nav{justify-content:center;padding:14px 5px}
-.nav-icon{font-size:20px}
-.profile-card{justify-content:center;padding:9px 3px}
+
+.profile-mini{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:13px 9px;
+  border-top:1px solid var(--border);
+  margin-top:15px;
 }
+
+.avatar{
+  width:43px;
+  height:43px;
+  border-radius:15px;
+  background:var(--gradient);
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+  font-weight:800;
+  color:white;
+  overflow:hidden;
+}
+
+.avatar img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.profile-info{
+  min-width:0;
+  flex:1;
+}
+
+.profile-info strong{
+  display:block;
+  font-size:12px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.profile-info small{
+  color:var(--muted);
+  font-size:10px;
+}
+
+/* CHAT LIST */
+
+.chat-list{
+  display:flex;
+  flex-direction:column;
+}
+
+.chat-list-header{
+  padding:23px 20px 17px;
+}
+
+.chat-list-header h2{
+  font:800 24px Outfit;
+  margin:0 0 5px;
+}
+
+.chat-list-header p{
+  color:var(--muted);
+  font-size:11px;
+  margin:0;
+}
+
+.search-box{
+  margin:0 17px 17px;
+  position:relative;
+}
+
+.search-box input{
+  width:100%;
+  background:#101020;
+  color:white;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:12px 13px 12px 38px;
+  outline:none;
+  font-size:12px;
+}
+
+.search-icon{
+  position:absolute;
+  left:13px;
+  top:10px;
+  color:#8585a4;
+}
+
+.chat-items{
+  overflow:auto;
+  flex:1;
+}
+
+.chat-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px 17px;
+  cursor:pointer;
+  border-bottom:1px solid #ffffff08;
+  transition:.2s;
+}
+
+.chat-item:hover,.chat-item.selected{
+  background:#ffffff0c;
+}
+
+.chat-item .avatar{
+  width:46px;
+  height:46px;
+  border-radius:16px;
+}
+
+.chat-preview{
+  min-width:0;
+  flex:1;
+}
+
+.chat-preview strong{
+  font-size:12px;
+  display:block;
+  margin-bottom:5px;
+}
+
+.chat-preview p{
+  color:var(--muted);
+  font-size:10px;
+  margin:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+
+.chat-time{
+  color:#777792;
+  font-size:9px;
+}
+
+/* MAIN CONTENT */
+
+.main-content{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+}
+
+.page{
+  display:none;
+  flex:1;
+  min-height:0;
+  overflow:auto;
+}
+
+.page.active{display:flex;flex-direction:column}
+
+.page-header{
+  padding:24px 27px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+
+.page-header h2{
+  font:800 23px Outfit;
+  margin:0;
+}
+
+.page-header p{
+  font-size:11px;
+  color:var(--muted);
+  margin:5px 0 0;
+}
+
+.primary-btn{
+  padding:11px 17px;
+  border:0;
+  border-radius:11px;
+  color:white;
+  font-size:11px;
+  font-weight:800;
+  background:var(--gradient);
+}
+
+.secondary-btn{
+  padding:10px 14px;
+  border:1px solid var(--border);
+  border-radius:11px;
+  color:white;
+  background:#ffffff0a;
+  font-size:11px;
+}
+
+/* CHAT PAGE */
+
+.chat-page{
+  display:none;
+  flex-direction:column;
+  flex:1;
+  min-height:0;
+}
+
+.chat-page.active{display:flex}
+
+.chat-top{
+  padding:17px 22px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border-bottom:1px solid var(--border);
+}
+
+.chat-top .avatar{
+  width:42px;
+  height:42px;
+}
+
+.chat-top-info{flex:1}
+.chat-top-info strong{font-size:13px}
+.chat-top-info small{
+  display:block;
+  color:#a78bfa;
+  font-size:10px;
+  margin-top:4px;
+}
+
+.chat-actions{
+  display:flex;
+  gap:7px;
+}
+
+.icon-btn{
+  width:36px;
+  height:36px;
+  border:1px solid var(--border);
+  border-radius:11px;
+  background:#ffffff08;
+  color:white;
+  font-size:16px;
+}
+
+.messages{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:25px;
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+}
+
+.date-divider{
+  text-align:center;
+  color:#74748f;
+  font-size:10px;
+  margin:8px 0;
+}
+
+.message{
+  max-width:72%;
+  padding:12px 15px;
+  background:#292944;
+  border-radius:15px 15px 15px 4px;
+  font-size:12px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+
+.message.mine{
+  align-self:flex-end;
+  background:linear-gradient(120deg,#7044c7,#a43fba);
+  border-radius:15px 15px 4px 15px;
+}
+
+.message small{
+  display:block;
+  text-align:right;
+  color:#ffffff90;
+  font-size:9px;
+  margin-top:5px;
+}
+
+.message-input-area{
+  display:flex;
+  gap:10px;
+  padding:15px 20px;
+  border-top:1px solid var(--border);
+}
+
+.message-input-area input{
+  flex:1;
+  min-width:0;
+  padding:13px 15px;
+  border-radius:12px;
+  background:#101020;
+  border:1px solid var(--border);
+  color:white;
+  outline:none;
+  font-size:12px;
+}
+
+.send-btn{
+  width:46px;
+  border:0;
+  border-radius:13px;
+  background:var(--gradient);
+  color:white;
+  font-size:18px;
+}
+
+/* STORIES */
+
+.story-list{
+  display:flex;
+  gap:17px;
+  padding:25px;
+  overflow-x:auto;
+}
+
+.story{
+  min-width:75px;
+  text-align:center;
+  cursor:pointer;
+}
+
+.story-ring{
+  width:67px;
+  height:67px;
+  padding:3px;
+  border-radius:50%;
+  background:var(--gradient);
+  margin:auto auto 8px;
+}
+
+.story-ring .avatar{
+  width:100%;
+  height:100%;
+  border:3px solid #19192d;
+  border-radius:50%;
+}
+
+.story span{
+  color:#c5c2dc;
+  font-size:10px;
+}
+
+.story-add .story-ring{
+  background:#292944;
+  border:2px dashed #a78bfa;
+  display:grid;
+  place-items:center;
+  font-size:25px;
+}
+
+/* CONTENT CARDS */
+
+.content-area{padding:23px}
+
+.section-title{
+  font:700 16px Outfit;
+  margin:0 0 15px;
+}
+
+.feature-card{
+  padding:23px;
+  border-radius:20px;
+  background:
+    radial-gradient(circle at 90% 10%,#ffffff20,transparent 35%),
+    linear-gradient(120deg,#54349d,#a43eaa,#c34d89);
+  margin-bottom:22px;
+  min-height:155px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+
+.feature-card h3{
+  font:800 23px Outfit;
+  margin:0 0 8px;
+}
+
+.feature-card p{
+  font-size:11px;
+  color:#ffffffc9;
+  line-height:1.6;
+  max-width:400px;
+  margin:0;
+}
+
+.grid-cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+  gap:13px;
+}
+
+.info-card{
+  background:#22223a;
+  border:1px solid var(--border);
+  border-radius:17px;
+  padding:17px;
+}
+
+.info-card .big-icon{
+  font-size:25px;
+  margin-bottom:12px;
+}
+
+.info-card strong{
+  font-size:12px;
+  display:block;
+}
+
+.info-card p{
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.6;
+}
+
+/* CONTACTS */
+
+.contact-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px;
+  border-bottom:1px solid var(--border);
+}
+
+.contact-row .contact-info{flex:1}
+.contact-info strong{font-size:12px}
+.contact-info small{
+  display:block;
+  color:var(--muted);
+  font-size:10px;
+  margin-top:4px;
+}
+
+/* SETTINGS */
+
+.setting-card{
+  background:#22223a;
+  border:1px solid var(--border);
+  border-radius:17px;
+  padding:18px;
+  margin-bottom:14px;
+}
+
+.setting-card h3{
+  font:700 14px Outfit;
+  margin:0 0 15px;
+}
+
+.setting-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:13px 0;
+  border-bottom:1px solid #ffffff0b;
+  font-size:12px;
+}
+
+.setting-row:last-child{border:0}
+.setting-row .setting-icon{font-size:17px}
+.setting-row span:nth-child(2){flex:1}
+
+.setting-row button{
+  background:#ffffff0b;
+  border:1px solid var(--border);
+  border-radius:9px;
+  color:white;
+  padding:8px 12px;
+  font-size:10px;
+}
+
+/* EMPTY STATE */
+
+.empty-state{
+  margin:auto;
+  text-align:center;
+  padding:35px 20px;
+  color:var(--muted);
+}
+
+.empty-state .empty-icon{
+  font-size:45px;
+  margin-bottom:13px;
+}
+
+.empty-state h3{
+  color:white;
+  font:700 17px Outfit;
+  margin:0 0 8px;
+}
+
+.empty-state p{
+  font-size:11px;
+  line-height:1.7;
+  max-width:300px;
+  margin:auto;
+}
+
+/* MODAL */
+
+.modal-overlay{
+  position:fixed;
+  inset:0;
+  z-index:500;
+  background:#000a;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+
+.modal-overlay.show{display:flex}
+
+.modal{
+  width:100%;
+  max-width:400px;
+  background:#202039;
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:23px;
+  box-shadow:0 20px 80px #0009;
+}
+
+.modal h3{
+  font:800 19px Outfit;
+  margin:0 0 8px;
+}
+
+.modal p{
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.6;
+}
+
+.modal input{
+  width:100%;
+  padding:13px;
+  border-radius:11px;
+  background:#101020;
+  border:1px solid var(--border);
+  color:white;
+  outline:none;
+  margin-top:12px;
+}
+
+.modal-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:9px;
+  margin-top:18px;
+}
+
+.toast{
+  position:fixed;
+  z-index:2000;
+  bottom:25px;
+  left:50%;
+  transform:translate(-50%,20px);
+  opacity:0;
+  pointer-events:none;
+  background:#292944;
+  color:white;
+  border:1px solid #ffffff25;
+  padding:12px 18px;
+  border-radius:12px;
+  font-size:11px;
+  transition:.25s;
+  box-shadow:0 8px 30px #0008;
+}
+
+.toast.show{
+  opacity:1;
+  transform:translate(-50%,0);
+}
+
+/* MOBILE */
+
+.mobile-nav{display:none}
+
+@media(max-width:1050px){
+  .app{
+    grid-template-columns:75px 290px minmax(0,1fr);
+  }
+  .sidebar{padding:20px 9px}
+  .brand{justify-content:center;padding:0}
+  .brand-name,.nav-label,.nav-btn .nav-text,
+  .profile-info{display:none}
+  .nav-btn{justify-content:center;padding:14px 5px}
+  .nav-icon{font-size:21px}
+  .profile-mini{justify-content:center;padding:12px 0}
+}
+
 @media(max-width:650px){
-body{overflow:hidden}
-.app{display:block;padding:0;height:100dvh}
-.sidebar,.middle{display:none}
-.main{height:100dvh;border-radius:0;border:0;background:rgba(25,25,45,.95)}
-.main-header{height:68px;padding:0 13px}
-.page-heading{padding:22px 18px 12px}
-.page-content{padding:5px 18px 100px}
-.chat-area{padding:18px 14px 25px}
-.message{max-width:90%}
-.chat-compose{padding:11px 12px calc(75px + env(safe-area-inset-bottom))}
-.header-actions .action-btn{padding:9px;font-size:10px}
-.mobile-top{display:flex;align-items:center;justify-content:space-between;padding:13px 17px;border-bottom:1px solid var(--line)}
-.mobile-brand{display:flex;align-items:center;gap:9px;font:800 19px Outfit}
-.mobile-nav{position:fixed;bottom:0;left:0;right:0;height:67px;padding:6px 5px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;align-items:center;background:#17172aee;backdrop-filter:blur(15px);border-top:1px solid var(--line);z-index:10}
-.mobile-nav button{background:none;border:0;color:#8888a7;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px;min-width:55px}
-.mobile-nav button span:first-child{font-size:19px}
-.mobile-nav button.active{color:#c4a5fd}
-.mobile-chat-list{display:none;position:absolute;inset:0;background:#19192d;z-index:4;flex-direction:column}
-.mobile-chat-list.show{display:flex}
-.mobile-chat-list .chat-list{padding-bottom:90px}
-.mobile-chat-list .middle-head{padding-top:20px}
-.mobile-back{display:inline-block!important}
+  body{overflow:hidden}
+  .app{
+    display:block;
+    height:100dvh;
+    padding:0;
+  }
+  .sidebar{display:none}
+  .chat-list{
+    display:none;
+    position:absolute;
+    inset:0;
+    border-radius:0;
+    border:0;
+  }
+  .chat-list.show{display:flex}
+  .main-content{
+    display:none;
+    position:absolute;
+    inset:0;
+    border-radius:0;
+    border:0;
+  }
+  .main-content.show{display:flex}
+  .page-header{padding:19px}
+  .content-area{padding:17px}
+  .messages{padding:17px}
+  .chat-top{padding:13px}
+  .mobile-nav{
+    display:flex;
+    position:fixed;
+    bottom:0;
+    left:0;
+    right:0;
+    height:65px;
+    background:#19192df5;
+    border-top:1px solid var(--border);
+    justify-content:space-around;
+    align-items:center;
+    z-index:20;
+  }
+  .mobile-nav button{
+    border:0;
+    background:transparent;
+    color:#9292b0;
+    font-size:20px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+  }
+  .mobile-nav button.active{color:#d8a1ff}
+  .mobile-nav small{font-size:9px}
+  .chat-list{bottom:65px}
+  .main-content{bottom:65px}
+  .message{max-width:85%}
+  .page-header h2{font-size:20px}
 }
 </style>
 </head>
+
 <body>
-<div class="app">
- <aside class="panel sidebar">
-  <div class="brand"><div class="logo">✦</div><div class="brand-text"><div class="brand-name">NEXORA</div><div class="brand-sub">CONNECT BEYOND LIMITS</div></div></div>
-  <div class="section-label">MENU</div>
-  <button class="nav active" data-page="chat"><span class="nav-icon">▣</span><span class="nav-label">Chat</span></button>
-  <button class="nav" data-page="stories"><span class="nav-icon">◉</span><span class="nav-label">Stories</span></button>
-  <button class="nav" data-page="call"><span class="nav-icon">☎</span><span class="nav-label">Call</span></button>
-  <button class="nav" data-page="contacts"><span class="nav-icon">♧</span><span class="nav-label">Contacts</span></button>
-  <div class="section-label" style="margin-top:20px">PREFERENCES</div>
-  <button class="nav" data-page="settings"><span class="nav-icon">⚙</span><span class="nav-label">Setting</span></button>
-  <div class="sidebar-bottom">
-   <div class="profile-card"><div class="avatar" id="sideAvatar">N</div><div class="profile-info"><div class="profile-name" id="sideName">Nexora User</div><div class="profile-status">● Active now</div></div><button class="dots" style="background:none;border:0" onclick="openModal('profile')">•••</button></div>
+
+<!-- LOGIN & REGISTER -->
+
+<section class="auth-screen" id="authScreen">
+  <div class="auth-card">
+
+    <div class="logo">
+      <div class="logo-icon">✦</div>
+      <span>Nexora</span>
+    </div>
+
+    <div class="auth-heading">
+      <h1 id="authTitle">Welcome back!</h1>
+      <p id="authSubtitle">Masuk ke Nexora dan lanjutkan percakapanmu.</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="active" id="loginTab" onclick="showAuth('login')">Login</button>
+      <button id="registerTab" onclick="showAuth('register')">Register</button>
+    </div>
+
+    <form id="loginForm" class="auth-form active">
+      <label class="field-label">Username</label>
+      <input class="auth-input" id="loginUsername" placeholder="Masukkan username" autocomplete="username" required>
+
+      <label class="field-label">Nexora Key</label>
+      <input class="auth-input" id="loginKey" placeholder="NX-XXXX-1234" required>
+
+      <label class="field-label">Password</label>
+      <input class="auth-input" id="loginPassword" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+
+      <button class="auth-submit" type="submit" id="loginButton">Login to Nexora →</button>
+    </form>
+
+    <form id="registerForm" class="auth-form">
+      <label class="field-label">Username</label>
+      <input class="auth-input" id="registerUsername" placeholder="Buat username" minlength="3" maxlength="24" autocomplete="username" required>
+
+      <label class="field-label">Password</label>
+      <input class="auth-input" id="registerPassword" type="password" placeholder="Minimal 8 karakter" minlength="8" autocomplete="new-password" required>
+
+      <label class="field-label">Confirm Password</label>
+      <input class="auth-input" id="registerConfirm" type="password" placeholder="Ulangi password" minlength="8" autocomplete="new-password" required>
+
+      <button class="auth-submit" type="submit" id="registerButton">Create Account ✦</button>
+    </form>
+
+    <div class="auth-key" id="generatedKey"></div>
+    <div class="auth-message" id="authMessage"></div>
+
+    <div class="auth-note">
+      By continuing, you agree to use Nexora responsibly.
+      <br>Connect Beyond Limits ✦
+    </div>
+
   </div>
- </aside>
+</section>
 
- <section class="panel middle" id="desktopList">
-  <div class="middle-head">
-   <div class="topline"><div><h1 id="listTitle">Messages</h1><div class="small-muted">Your conversations in one place</div></div><button class="round-btn" onclick="openModal('contact')">＋</button></div>
-   <div class="search"><span>⌕</span><input id="searchChats" placeholder="Search conversations..." oninput="renderChats()"></div>
-   <div class="filters">
-    <button class="filter active" data-filter="all">All</button>
-    <button class="filter" data-filter="unread">Unread</button>
-    <button class="filter" data-filter="groups">Groups</button>
-   </div>
-  </div>
-  <div class="chat-list" id="chatList"></div>
- </section>
+<!-- MAIN APP -->
 
- <main class="panel main">
-  <div class="mobile-top"><div class="mobile-brand"><div class="logo" style="width:34px;height:34px;font-size:17px">✦</div>NEXORA</div><span style="font-size:10px;color:#34d399">● Online</span></div>
+<div class="app auth-hidden" id="app">
 
-  <section class="page active" data-page="chat" id="page-chat">
-   <div class="main-header" id="conversationHeader">
-    <div><div class="header-title">Welcome to Nexora ✨</div><div class="small-muted">Your colorful communication space</div></div>
-    <div class="header-actions"><button class="action-btn" onclick="openModal('contact')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>
-   </div>
-   <div class="empty" id="welcome">
-    <div class="empty-art">💜</div><h2>Let's make a connection!</h2>
-    <p>Your conversations deserve a beautiful place. Start chatting with someone or create your own group.</p>
-    <button class="action-btn primary" onclick="openModal('contact')">Start a conversation →</button>
-   </div>
-   <div class="chat-area" id="messages" style="display:none"></div>
-   <form class="chat-compose" id="compose" style="display:none" onsubmit="sendMessage(event)">
-    <button type="button" class="round-btn" onclick="toast('Attachment feature will be available soon')">＋</button>
-    <input class="compose-input" id="messageInput" placeholder="Write a message..." autocomplete="off">
-    <button class="send-btn" type="submit">➤</button>
-   </form>
-   <div class="mobile-chat-list" id="mobileChatList">
-    <div class="middle-head">
-     <div class="topline"><div><h1>Messages</h1><div class="small-muted">Your conversations</div></div><button class="round-btn" onclick="openModal('contact')">＋</button></div>
-     <div class="search"><span>⌕</span><input placeholder="Search..." id="mobileSearch" oninput="renderChats()"></div>
-     <div class="filters">
-      <button class="filter active" data-filter="all">All</button>
-      <button class="filter" data-filter="unread">Unread</button>
-      <button class="filter" data-filter="groups">Groups</button>
-     </div>
+  <!-- SIDEBAR -->
+
+  <aside class="sidebar">
+
+    <div class="brand">
+      <div class="brand-symbol">✦</div>
+      <div class="brand-name">Nexo<span>ra</span></div>
     </div>
-    <div class="chat-list" id="mobileChatItems"></div>
-   </div>
+
+    <div class="nav-label">MENU</div>
+
+    <button class="nav-btn active" data-page="chat" onclick="switchPage('chat')">
+      <span class="nav-icon">▣</span><span class="nav-text">Chat</span>
+    </button>
+
+    <button class="nav-btn" data-page="stories" onclick="switchPage('stories')">
+      <span class="nav-icon">◉</span><span class="nav-text">Stories</span>
+    </button>
+
+    <button class="nav-btn" data-page="call" onclick="switchPage('call')">
+      <span class="nav-icon">♧</span><span class="nav-text">Call</span>
+    </button>
+
+    <button class="nav-btn" data-page="contacts" onclick="switchPage('contacts')">
+      <span class="nav-icon">♙</span><span class="nav-text">Contacts</span>
+    </button>
+
+    <div class="nav-label">PREFERENCES</div>
+
+    <button class="nav-btn" data-page="settings" onclick="switchPage('settings')">
+      <span class="nav-icon">⚙</span><span class="nav-text">Setting</span>
+    </button>
+
+    <div class="sidebar-bottom">
+      <div class="profile-mini">
+        <div class="avatar" id="sidebarAvatar">N</div>
+        <div class="profile-info">
+          <strong id="sidebarName">Nexora User</strong>
+          <small id="sidebarUsername">@username</small>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- CHAT LIST -->
+
+  <section class="chat-list" id="mobileChatList">
+
+    <div class="chat-list-header">
+      <h2>Messages</h2>
+      <p>Stay connected with everyone.</p>
+    </div>
+
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input id="chatSearch" placeholder="Search conversations..." oninput="renderChats()">
+    </div>
+
+    <div class="chat-items" id="chatItems">
+      <div class="empty-state">
+        <div class="empty-icon">✉</div>
+        <h3>No conversations yet</h3>
+        <p>Mulai percakapan dengan temanmu.</p>
+      </div>
+    </div>
+
   </section>
 
-  <section class="page" data-page="stories">
-   <div class="page-heading"><h1>Stories <span style="color:#f472b6">✦</span></h1><div class="small-muted">Share your moments with everyone.</div></div>
-   <div class="page-content">
-    <div class="hero-banner"><h2>Your moments, your story.</h2><p>Little moments can create beautiful memories. Share something today.</p><button onclick="openModal('story')">＋ Add Your Story</button></div>
-    <div class="section-title">Recent Stories</div>
-    <div class="story-row" id="storyRow"></div>
-    <div class="empty" style="padding:20px"><div class="empty-art" style="width:95px;height:95px;font-size:40px">🌈</div><h2 id="storyEmptyTitle">No stories yet</h2><p>When you or your contacts share stories, they'll appear here.</p></div>
-   </div>
-  </section>
+  <!-- MAIN CONTENT -->
 
-  <section class="page" data-page="call">
-   <div class="page-heading">
-    <div class="topline"><div><h1>Calls <span style="color:#60a5fa">↗</span></h1><div class="small-muted">Keep in touch, wherever you are.</div></div><button class="round-btn" onclick="openModal('newCall')">＋</button></div>
-    <div class="call-tabs" id="callTabs">
-     <button class="filter active" data-call-filter="All">All</button>
-     <button class="filter" data-call-filter="Missed">Missed</button>
-     <button class="filter" data-call-filter="Incoming">Incoming</button>
-     <button class="filter" data-call-filter="Outgoing">Outgoing</button>
-    </div>
-   </div>
-   <div class="page-content">
-    <div class="hero-banner" style="background:linear-gradient(115deg,#2255a0,#4269c9,#6947b9)"><h2>Stay close, even from afar.</h2><p>Start a voice or video call with your contacts.</p><button onclick="openModal('newCall')">Start a Call</button></div>
-    <div class="section-title">Call History</div>
-    <div id="callHistory" class="empty"><div class="empty-art">📞</div><h2>No recent calls</h2><p>Your call history will appear here when you start making calls.</p></div>
-   </div>
-  </section>
+  <main class="main-content" id="mainContent">
 
-  <section class="page" data-page="contacts">
-   <div class="page-heading">
-    <div class="topline"><div><h1>Contacts <span style="color:#34d399">✦</span></h1><div class="small-muted">Your people, all in one place.</div></div><button class="round-btn" onclick="openModal('contact')">＋</button></div>
-    <div class="search"><span>⌕</span><input id="contactSearch" placeholder="Find a contact..." oninput="renderContacts()"></div>
-   </div>
-   <div class="page-content">
-    <div class="key-card">
-     <h2>Your unique Nexora ID ✦</h2>
-     <p>This key is generated automatically for your account. Share it with people so they can find you.</p>
-     <div class="key-display" id="myKey">NX-ABCD-1234</div>
-     <button class="key-copy" onclick="copyKey()">▣ Copy NEXORA KEY</button>
-    </div>
-    <div class="hero-banner" style="background:linear-gradient(115deg,#176d66,#258b91,#4269bd)"><h2>Make connections.</h2><p>Add people to your Nexora contact list and stay connected.</p><button onclick="openModal('contact')">＋ Add Contact</button></div>
-    <div class="section-title">My Contacts</div>
-    <div id="contactsList"></div>
-   </div>
-  </section>
+    <!-- CHAT PAGE -->
 
-  <section class="page" data-page="settings">
-   <div class="page-heading"><h1>Settings <span style="color:#a78bfa">⚙</span></h1><div class="small-muted">Make Nexora feel like yours.</div></div>
-   <div class="page-content">
-    <div class="hero-banner"><h2>Your space. Your style.</h2><p>Manage your account, privacy, notifications, and app preferences.</p></div>
-    <div class="section-title">Account</div>
-    <div class="setting-card">
-     <div class="setting-item" onclick="openModal('profile')"><div class="setting-icon" style="background:#8b5cf630">👤</div><div><strong>Profile</strong><small>Manage your profile information</small></div><span class="arrow">›</span></div>
-     <div class="setting-item" onclick="toast('Privacy settings will be connected to your account service')"><div class="setting-icon" style="background:#22d3ee25">🔒</div><div><strong>Privacy</strong><small>Control who can contact you</small></div><span class="arrow">›</span></div>
-     <div class="setting-item" onclick="toast('Security settings will be available with authentication')"><div class="setting-icon" style="background:#34d39925">🛡️</div><div><strong>Security</strong><small>Manage your account security</small></div><span class="arrow">›</span></div>
-    </div>
-    <div class="section-title">Preferences</div>
-    <div class="setting-card">
-     <div class="setting-item" onclick="toggleSetting(this)"><div class="setting-icon" style="background:#fb923c25">🔔</div><div><strong>Notifications</strong><small>Messages and call alerts</small></div><div class="toggle on"></div></div>
-     <div class="setting-item" onclick="toggleSetting(this)"><div class="setting-icon" style="background:#ec489925">🎨</div><div><strong>Appearance</strong><small>Dark mode</small></div><div class="toggle on"></div></div>
-     <div class="setting-item" onclick="toast('Language settings are coming soon')"><div class="setting-icon" style="background:#60a5fa25">🌐</div><div><strong>Language</strong><small>English</small></div><span class="arrow">›</span></div>
-    </div>
-    <div class="section-title">About</div>
-    <div class="setting-card"><div class="setting-item" onclick="toast('Nexora — Connect Beyond Limits')"><div class="setting-icon" style="background:#a78bfa25">✦</div><div><strong>About Nexora</strong><small>Version 2.0 • Preview</small></div><span class="arrow">›</span></div></div>
-   </div>
-  </section>
+    <section class="page active" id="page-chat">
 
-  <nav class="mobile-nav">
-   <button class="active" data-page="chat"><span>▣</span>Chat</button>
-   <button data-page="stories"><span>◉</span>Stories</button>
-   <button data-page="call"><span>☎</span>Call</button>
-   <button data-page="contacts"><span>♧</span>Contacts</button>
-   <button data-page="settings"><span>⚙</span>Setting</button>
-  </nav>
- </main>
+      <div class="chat-page active" id="chatConversation">
+
+        <div class="chat-top">
+          <div class="avatar" id="chatAvatar">✦</div>
+          <div class="chat-top-info">
+            <strong id="chatName">Welcome to Nexora</strong>
+            <small id="chatStatus">Your space to connect</small>
+          </div>
+          <div class="chat-actions">
+            <button class="icon-btn" onclick="showToast('Fitur panggilan belum terhubung.')">☎</button>
+            <button class="icon-btn" onclick="showToast('Info chat')">ⓘ</button>
+          </div>
+        </div>
+
+        <div class="messages" id="messages">
+          <div class="empty-state">
+            <div class="empty-icon">✦</div>
+            <h3>Welcome to Nexora!</h3>
+            <p>Tempat untuk terhubung, berbagi cerita, dan berkomunikasi.</p>
+          </div>
+        </div>
+
+        <form class="message-input-area" id="messageForm">
+          <input id="messageInput" placeholder="Write a message..." autocomplete="off">
+          <button class="send-btn" type="submit">➤</button>
+        </form>
+
+      </div>
+
+    </section>
+
+    <!-- STORIES PAGE -->
+
+    <section class="page" id="page-stories">
+
+      <div class="page-header">
+        <div>
+          <h2>Stories</h2>
+          <p>Share your moments with everyone.</p>
+        </div>
+        <button class="primary-btn" onclick="showToast('Upload story belum tersedia.')">＋ Add Story</button>
+      </div>
+
+      <div class="story-list" id="storyList">
+        <div class="story story-add" onclick="showToast('Upload story belum tersedia.')">
+          <div class="story-ring">＋</div>
+          <span>Your Story</span>
+        </div>
+      </div>
+
+      <div class="content-area">
+        <div class="feature-card">
+          <h3>Your moments, your story.</h3>
+          <p>Bagikan momen favoritmu dan lihat cerita dari orang-orang di sekitarmu.</p>
+        </div>
+        <div class="empty-state">
+          <div class="empty-icon">◉</div>
+          <h3>No stories yet</h3>
+          <p>Belum ada cerita yang dibagikan.</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- CALL PAGE -->
+
+    <section class="page" id="page-call">
+
+      <div class="page-header">
+        <div>
+          <h2>Calls</h2>
+          <p>Your recent call activity.</p>
+        </div>
+      </div>
+
+      <div class="content-area">
+        <div class="feature-card">
+          <h3>Stay closer.</h3>
+          <p>Terhubung dengan teman melalui panggilan suara dan video.</p>
+        </div>
+
+        <h3 class="section-title">Recent Calls</h3>
+
+        <div class="empty-state">
+          <div class="empty-icon">☎</div>
+          <h3>No call history</h3>
+          <p>Riwayat panggilanmu akan muncul di sini setelah fitur panggilan tersedia.</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- CONTACTS PAGE -->
+
+    <section class="page" id="page-contacts">
+
+      <div class="page-header">
+        <div>
+          <h2>Contacts</h2>
+          <p>Find and connect with people.</p>
+        </div>
+        <button class="primary-btn" onclick="openModal()">＋ Add Friend</button>
+      </div>
+
+      <div class="content-area">
+
+        <div class="feature-card">
+          <h3>Find your people.</h3>
+          <p>Gunakan Nexora Key untuk mengenali akun temanmu.</p>
+        </div>
+
+        <h3 class="section-title">My Contacts</h3>
+
+        <div id="contactList">
+          <div class="empty-state">
+            <div class="empty-icon">♙</div>
+            <h3>No contacts yet</h3>
+            <p>Tambahkan teman untuk mulai membangun jaringanmu.</p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- SETTINGS PAGE -->
+
+    <section class="page" id="page-settings">
+
+      <div class="page-header">
+        <div>
+          <h2>Settings</h2>
+          <p>Manage your Nexora experience.</p>
+        </div>
+      </div>
+
+      <div class="content-area">
+
+        <div class="feature-card">
+          <h3>Make it yours.</h3>
+          <p>Atur profil dan preferensi akun Nexora milikmu.</p>
+        </div>
+
+        <div class="setting-card">
+          <h3>Account Information</h3>
+
+          <div class="setting-row">
+            <span class="setting-icon">♙</span>
+            <span>Profile</span>
+            <button onclick="editProfile()">Edit Profile</button>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-icon">⌑</span>
+            <span>Username</span>
+            <strong id="settingUsername">@username</strong>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-icon">✦</span>
+            <span>Nexora Key</span>
+            <button onclick="copyKey()">Copy Key</button>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <h3>Preferences</h3>
+
+          <div class="setting-row">
+            <span class="setting-icon">◉</span>
+            <span>Notifications</span>
+            <button onclick="showToast('Pengaturan notifikasi belum tersedia.')">Manage</button>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-icon">♧</span>
+            <span>Privacy</span>
+            <button onclick="showToast('Pengaturan privasi belum tersedia.')">Manage</button>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-icon">◇</span>
+            <span>Security</span>
+            <button onclick="showToast('Pengaturan keamanan belum tersedia.')">Manage</button>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <h3>Session</h3>
+          <div class="setting-row">
+            <span class="setting-icon">⇥</span>
+            <span>Logout from Nexora</span>
+            <button onclick="logoutNexora()">Logout</button>
+          </div>
+        </div>
+
+        <p style="color:#777792;font-size:10px;text-align:center">
+          Nexora © 2026 · Connect Beyond Limits
+        </p>
+
+      </div>
+
+    </section>
+
+  </main>
+
 </div>
 
-<div class="modal-overlay" id="overlay" onclick="if(event.target===this)closeModal()">
- <div class="modal">
-  <h2 id="modalTitle">Add Contact</h2>
-  <p id="modalDescription"></p>
-  <div id="modalFields"></div>
-  <div class="modal-actions">
-   <button onclick="closeModal()">Cancel</button>
-   <button class="confirm" id="modalConfirm" onclick="confirmModal()">Continue</button>
+<!-- MOBILE NAVIGATION -->
+
+<nav class="mobile-nav" id="mobileNav">
+  <button class="active" data-page="chat" onclick="switchPage('chat')">▣<small>Chat</small></button>
+  <button data-page="stories" onclick="switchPage('stories')">◉<small>Stories</small></button>
+  <button data-page="call" onclick="switchPage('call')">♧<small>Call</small></button>
+  <button data-page="contacts" onclick="switchPage('contacts')">♙<small>Contacts</small></button>
+  <button data-page="settings" onclick="switchPage('settings')">⚙<small>Setting</small></button>
+</nav>
+
+<!-- MODAL -->
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent">
+    <h3>Add a Friend</h3>
+    <p>Masukkan Nexora Key temanmu untuk menambahkan kontak.</p>
+    <input id="friendKeyInput" placeholder="NX-XXXX-1234">
+    <div class="modal-actions">
+      <button class="secondary-btn" onclick="closeModal()">Cancel</button>
+      <button class="primary-btn" onclick="confirmModal()">Continue</button>
+    </div>
   </div>
- </div>
 </div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-const $=id=>document.getElementById(id);
-const STORAGE='nexora_prototype_v2';
-const colors=[['#7445d8','#e04dba'],['#167eaa','#47c6d9'],['#b84d79','#ef8d85'],['#258b6b','#72cda1'],['#ba6b35','#f4b85d'],['#5559b8','#9b9cf4']];
+/* =====================================
+   NEXORA CONFIGURATION
+===================================== */
 
-function makeKey(){
- const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
- let s='';
- for(let i=0;i<4;i++)s+=letters[Math.floor(Math.random()*letters.length)];
- return 'NX-'+s+'-'+String(Math.floor(1000+Math.random()*9000));
+const SUPABASE_URL = 'https://cogczsmwbczvuihrthxi.supabase.co';
+
+/*
+  GANTI DENGAN SUPABASE PUBLISHABLE KEY.
+  JANGAN gunakan SERVICE ROLE KEY di sini.
+*/
+
+const SUPABASE_KEY = 'sb_publishable_sgAF9ADRSX8cG4sWkBgpIA_f6wX60Z5';
+
+const AUTH_ENDPOINT =
+  SUPABASE_URL + '/functions/v1/nexora-auth';
+
+let sb = null;
+let currentUser = null;
+let currentChat = null;
+
+const $ = id => document.getElementById(id);
+
+/* =====================================
+   SUPABASE INITIALIZATION
+===================================== */
+
+function initializeSupabase(){
+
+  if(!window.supabase){
+    showAuthMessage('Supabase library gagal dimuat. Periksa koneksi internet.');
+    return false;
+  }
+
+  if(
+    !SUPABASE_KEY ||
+    SUPABASE_KEY === 'PASTE_PUBLISHABLE_KEY_HERE'
+  ){
+    showAuthMessage('Masukkan Supabase Publishable Key terlebih dahulu di bagian konfigurasi kode.');
+    return false;
+  }
+
+  try{
+    sb = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+    return true;
+  }catch(error){
+    showAuthMessage('Gagal menghubungkan Supabase: ' + error.message);
+    return false;
+  }
 }
-function newId(){return Date.now()+Math.floor(Math.random()*10000)}
-function defaultData(){return {name:'Nexora User',username:'nexora',key:makeKey(),contacts:[],chats:[],stories:[],calls:[]}}
 
-let data;
-try{data=JSON.parse(localStorage.getItem(STORAGE))||defaultData()}catch(e){data=defaultData()}
-if(!data.key)data.key=makeKey();
-if(!Array.isArray(data.contacts))data.contacts=[];
-if(!Array.isArray(data.chats))data.chats=[];
-if(!Array.isArray(data.stories))data.stories=[];
-if(!Array.isArray(data.calls))data.calls=[];
+/* =====================================
+   AUTH HELPERS
+===================================== */
 
-let activeChat=null,activeFilter='all',modalType='',toastTimer=null;
+function showAuthMessage(message){
+  $('authMessage').textContent = message || '';
+}
+
+function setAuthLoading(buttonId,loading,text){
+  const button = $(buttonId);
+  button.disabled = loading;
+  button.textContent = loading ? 'Please wait...' : text;
+}
+
+async function callNexoraAuth(payload){
+
+  const response = await fetch(AUTH_ENDPOINT,{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'apikey':SUPABASE_KEY
+    },
+    body:JSON.stringify(payload)
+  });
+
+  let result;
+
+  try{
+    result = await response.json();
+  }catch{
+    throw new Error('Server memberikan respons yang tidak dapat dibaca.');
+  }
+
+  if(!response.ok){
+    throw new Error(
+      result.message ||
+      result.error ||
+      'Request gagal. Periksa konfigurasi server.'
+    );
+  }
+
+  if(result.success === false){
+    throw new Error(result.message || result.error || 'Permintaan gagal.');
+  }
+
+  return result;
+}
+
+function showAuth(mode){
+
+  const login = mode === 'login';
+
+  $('loginForm').classList.toggle('active',login);
+  $('registerForm').classList.toggle('active',!login);
+
+  $('loginTab').classList.toggle('active',login);
+  $('registerTab').classList.toggle('active',!login);
+
+  $('authTitle').textContent =
+    login ? 'Welcome back!' : 'Create your account';
+
+  $('authSubtitle').textContent =
+    login
+    ? 'Masuk ke Nexora dan lanjutkan percakapanmu.'
+    : 'Buat akun Nexora dan mulai terhubung.';
+
+  $('generatedKey').style.display='none';
+  showAuthMessage('');
+}
+
+/* =====================================
+   REGISTER
+===================================== */
+
+$('registerForm').addEventListener('submit',async event=>{
+
+  event.preventDefault();
+  showAuthMessage('');
+  $('generatedKey').style.display='none';
+
+  if(!sb && !initializeSupabase())return;
+
+  const username =
+    $('registerUsername').value.trim();
+
+  const password =
+    $('registerPassword').value;
+
+  const confirm =
+    $('registerConfirm').value;
+
+  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)){
+    showAuthMessage('Username harus 3–24 karakter dan hanya boleh memakai huruf, angka, atau underscore.');
+    return;
+  }
+
+  if(password.length < 8){
+    showAuthMessage('Password minimal 8 karakter.');
+    return;
+  }
+
+  if(password !== confirm){
+    showAuthMessage('Konfirmasi password tidak cocok.');
+    return;
+  }
+
+  setAuthLoading(
+    'registerButton',
+    true,
+    'Create Account ✦'
+  );
+
+  try{
+
+    const result = await callNexoraAuth({
+      action:'register',
+      usn:username,
+      password:password
+    });
+
+    const nexoraKey =
+      result.nexora_key ||
+      result.key ||
+      result.profile?.nexora_key ||
+      result.data?.nexora_key;
+
+    if(nexoraKey){
+
+      $('generatedKey').textContent =
+        'YOUR NEXORA KEY: ' + nexoraKey;
+
+      $('generatedKey').style.display='block';
+
+      $('loginUsername').value=username;
+      $('loginKey').value=nexoraKey;
+
+      showAuthMessage(
+        'Akun berhasil dibuat! Simpan Nexora Key ini. Kamu dapat menggunakannya untuk login.'
+      );
+
+    }else{
+
+      showAuthMessage(
+        result.message ||
+        'Respons register diterima, tetapi Nexora Key tidak ditemukan. Periksa format respons Edge Function.'
+      );
+
+    }
+
+  }catch(error){
+    showAuthMessage(error.message);
+  }
+
+  setAuthLoading(
+    'registerButton',
+    false,
+    'Create Account ✦'
+  );
+
+});
+
+/* =====================================
+   LOGIN
+===================================== */
+
+$('loginForm').addEventListener('submit',async event=>{
+
+  event.preventDefault();
+  showAuthMessage('');
+
+  if(!sb && !initializeSupabase())return;
+
+  const username =
+    $('loginUsername').value.trim();
+
+  const nexoraKey =
+    $('loginKey').value.trim();
+
+  const password =
+    $('loginPassword').value;
+
+  if(!username || !nexoraKey || !password){
+    showAuthMessage('Lengkapi semua data login.');
+    return;
+  }
+
+  setAuthLoading(
+    'loginButton',
+    true,
+    'Login to Nexora →'
+  );
+
+  try{
+
+    const result = await callNexoraAuth({
+      action:'login',
+      usn:username,
+      nexora_key:nexoraKey,
+      password:password
+    });
+
+    const session =
+      result.session ||
+      result.data?.session;
+
+    if(
+      !session ||
+      !session.access_token ||
+      !session.refresh_token
+    ){
+      throw new Error(
+        'Server belum mengirim session login yang valid.'
+      );
+    }
+
+    const {data,error} =
+      await sb.auth.setSession({
+        access_token:session.access_token,
+        refresh_token:session.refresh_token
+      });
+
+    if(error)throw error;
+
+    await loadAccount(data.user,nexoraKey);
+
+  }catch(error){
+    showAuthMessage(error.message);
+  }
+
+  setAuthLoading(
+    'loginButton',
+    false,
+    'Login to Nexora →'
+  );
+
+});
+
+/* =====================================
+   ACCOUNT PROFILE
+===================================== */
+
+async function loadAccount(user,fallbackKey=''){
+
+  if(!user)throw new Error('User tidak ditemukan.');
+
+  const {data:profile,error} = await sb
+    .from('profiles')
+    .select('usn,nexora_key,display_name,avatar_url')
+    .eq('id',user.id)
+    .maybeSingle();
+
+  if(error)throw error;
+
+  currentUser = {
+    id:user.id,
+    email:user.email || '',
+    username:profile?.usn || '',
+    name:profile?.display_name || profile?.usn || 'Nexora User',
+    key:profile?.nexora_key || fallbackKey,
+    avatar:profile?.avatar_url || ''
+  };
+
+  if(!currentUser.key){
+    throw new Error('Nexora Key akun tidak ditemukan.');
+  }
+
+  applyAccount();
+  enterNexora();
+}
+
+function applyAccount(){
+
+  $('sidebarName').textContent =
+    currentUser.name;
+
+  $('sidebarUsername').textContent =
+    '@' + currentUser.username;
+
+  $('settingUsername').textContent =
+    '@' + currentUser.username;
+
+  const avatarHTML = currentUser.avatar
+    ? '<img src="' + escapeHTML(currentUser.avatar) + '" alt="Avatar">'
+    : escapeHTML(
+        (currentUser.name || 'N').charAt(0).toUpperCase()
+      );
+
+  $('sidebarAvatar').innerHTML=avatarHTML;
+}
+
+function enterNexora(){
+
+  $('authScreen').style.display='none';
+  $('app').classList.remove('auth-hidden');
+
+  renderChats();
+  renderContacts();
+  renderStories();
+  renderCalls();
+
+  switchPage('chat');
+}
+
+/* =====================================
+   RESTORE LOGIN SESSION
+===================================== */
+
+async function restoreNexoraSession(){
+
+  if(!sb)return;
+
+  try{
+
+    const {data,error} =
+      await sb.auth.getSession();
+
+    if(error)throw error;
+
+    const session=data.session;
+
+    if(!session)return;
+
+    const {data:userData,error:userError} =
+      await sb.auth.getUser();
+
+    if(userError)throw userError;
+
+    await loadAccount(userData.user,'');
+
+  }catch(error){
+
+    console.error('Session restore:',error);
+
+    try{
+      await sb.auth.signOut();
+    }catch{}
+
+    showAuthMessage(
+      'Sesi sebelumnya tidak dapat dipulihkan. Silakan login kembali.'
+    );
+  }
+}
+
+/* =====================================
+   LOGOUT
+===================================== */
+
+async function logoutNexora(){
+
+  if(!sb)return;
+
+  const confirmed =
+    confirm('Apakah kamu yakin ingin logout?');
+
+  if(!confirmed)return;
+
+  const {error}=await sb.auth.signOut();
+
+  if(error){
+    showToast(error.message);
+    return;
+  }
+
+  currentUser=null;
+
+  $('app').classList.add('auth-hidden');
+  $('authScreen').style.display='flex';
+
+  $('loginPassword').value='';
+  $('registerPassword').value='';
+  $('registerConfirm').value='';
+
+  showAuth('login');
+  showAuthMessage('Kamu berhasil logout.');
+}
+
+/* =====================================
+   LOCAL INTERFACE DATA
+===================================== */
+
+const STORAGE='nexora_prototype_v2';
+
+function defaultData(){
+  return {
+    contacts:[],
+    chats:{},
+    stories:[],
+    calls:[]
+  };
+}
+
+function loadData(){
+
+  try{
+    const saved=localStorage.getItem(STORAGE);
+    if(saved)return JSON.parse(saved);
+  }catch(error){
+    console.error(error);
+  }
+
+  return defaultData();
+}
+
+let data=loadData();
 
 function save(){
- try{localStorage.setItem(STORAGE,JSON.stringify(data))}catch(e){}
- updateProfile();renderChats();renderContacts();renderStories();renderCalls();
+  try{
+    localStorage.setItem(STORAGE,JSON.stringify(data));
+  }catch(error){
+    console.error('Save error:',error);
+  }
 }
-function escapeHtml(str){
- return String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function escapeHTML(value){
+
+  return String(value ?? '').replace(/[&<>"']/g,char=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#039;'
+  })[char]);
 }
-function avatarStyle(i){
- const c=colors[Math.abs(i)%colors.length];
- return `background:linear-gradient(135deg,${c[0]},${c[1]})`;
+
+/* =====================================
+   NAVIGATION
+===================================== */
+
+function switchPage(page){
+
+  document.querySelectorAll('.page').forEach(item=>{
+    item.classList.remove('active');
+  });
+
+  document.querySelectorAll('.nav-btn').forEach(item=>{
+    item.classList.toggle(
+      'active',
+      item.dataset.page===page
+    );
+  });
+
+  document.querySelectorAll('.mobile-nav button').forEach(item=>{
+    item.classList.toggle(
+      'active',
+      item.dataset.page===page
+    );
+  });
+
+  $('page-'+page).classList.add('active');
+
+  if(window.innerWidth<=650){
+
+    $('mobileChatList').classList.remove('show');
+    $('mainContent').classList.add('show');
+
+  }else{
+
+    $('mainContent').classList.add('show');
+
+  }
 }
-function toast(msg){
- const el=$('toast');el.textContent=msg;el.classList.add('show');
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
-}
-function updateProfile(){
- $('sideName').textContent=data.name;
- $('sideAvatar').textContent=(data.name||'N').charAt(0).toUpperCase();
- $('myKey').textContent=data.key;
-}
-function switchPage(name){
- document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===name));
- document.querySelectorAll('.nav,.mobile-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
- if(name==='chat'&&window.innerWidth<=650){
-  if(!activeChat)$('mobileChatList').classList.add('show');
- }else{
-  $('mobileChatList').classList.remove('show');
- }
-}
-document.querySelectorAll('[data-page]').forEach(btn=>{
- btn.addEventListener('click',()=>switchPage(btn.dataset.page));
-});
+
+/* =====================================
+   CHAT LIST
+===================================== */
 
 function renderChats(){
- const q=(window.innerWidth<=650?$('mobileSearch')?.value:$('searchChats')?.value||'')?.toLowerCase()||'';
- const list=data.chats.filter(c=>{
-  const match=(c.name||'').toLowerCase().includes(q);
-  return match&&(activeFilter==='all'||(activeFilter==='unread'&&c.unread)||(activeFilter==='groups'&&c.group));
- });
- const html=list.length?list.map(c=>`
- <div class="chat-item ${activeChat===c.id?'active':''}" onclick="openChat(${c.id})">
-  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml((c.name||'?').slice(0,1).toUpperCase())}</div>
-  <div class="chat-info"><div class="chat-title"><span>${escapeHtml(c.name)} ${c.group?'✦':''}</span><span class="chat-time">${escapeHtml(c.time||'')}</span></div><div class="chat-preview">${escapeHtml(c.last||'Start a conversation')}</div></div>
-  ${c.unread?'<span class="unread">1</span>':''}
- </div>`).join(''):'<div class="empty" style="padding:25px"><div class="empty-art" style="width:90px;height:90px;font-size:35px">💬</div><h2>No chats found</h2><p>Start a new conversation or try another search.</p></div>';
- $('chatList').innerHTML=html;$('mobileChatItems').innerHTML=html;
+
+  const container=$('chatItems');
+  const search=($('chatSearch')?.value || '').toLowerCase();
+
+  const contacts=data.contacts.filter(contact=>
+    contact.name.toLowerCase().includes(search)
+  );
+
+  if(!contacts.length){
+
+    container.innerHTML=`
+      <div class="empty-state">
+        <div class="empty-icon">✉</div>
+        <h3>No conversations yet</h3>
+        <p>Tambahkan teman terlebih dahulu.</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  container.innerHTML=contacts.map(contact=>{
+
+    const messages=data.chats[contact.key] || [];
+    const last=messages[messages.length-1];
+
+    return `
+      <div class="chat-item ${
+        currentChat===contact.key?'selected':''
+      }" onclick="openChat('${escapeHTML(contact.key)}')">
+
+        <div class="avatar">
+          ${escapeHTML(contact.name.charAt(0).toUpperCase())}
+        </div>
+
+        <div class="chat-preview">
+          <strong>${escapeHTML(contact.name)}</strong>
+          <p>${last?escapeHTML(last.text):'Start a conversation'}</p>
+        </div>
+
+        <span class="chat-time">${last?'Now':''}</span>
+
+      </div>
+    `;
+
+  }).join('');
 }
-document.querySelectorAll('[data-filter]').forEach(btn=>{
- btn.addEventListener('click',()=>{
-  activeFilter=btn.dataset.filter;
-  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===activeFilter));
+
+/* =====================================
+   OPEN CHAT
+===================================== */
+
+function openChat(key){
+
+  const contact=data.contacts.find(item=>item.key===key);
+
+  if(!contact)return;
+
+  currentChat=key;
+
+  $('chatName').textContent=contact.name;
+  $('chatAvatar').textContent=
+    contact.name.charAt(0).toUpperCase();
+
+  $('chatStatus').textContent='Nexora Contact';
+
+  renderMessages();
   renderChats();
- });
+  switchPage('chat');
+}
+
+/* =====================================
+   MESSAGES
+===================================== */
+
+function renderMessages(){
+
+  const container=$('messages');
+
+  if(!currentChat){
+    container.innerHTML=`
+      <div class="empty-state">
+        <div class="empty-icon">✦</div>
+        <h3>Welcome to Nexora!</h3>
+        <p>Pilih kontak untuk membuka percakapan.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const messages=data.chats[currentChat] || [];
+
+  if(!messages.length){
+    container.innerHTML=`
+      <div class="empty-state">
+        <div class="empty-icon">✉</div>
+        <h3>Start a conversation</h3>
+        <p>Belum ada pesan di percakapan ini.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML=messages.map(message=>`
+    <div class="message ${message.mine?'mine':''}">
+      ${escapeHTML(message.text)}
+      <small>${escapeHTML(message.time || '')}</small>
+    </div>
+  `).join('');
+
+  container.scrollTop=container.scrollHeight;
+}
+
+$('messageForm').addEventListener('submit',event=>{
+
+  event.preventDefault();
+
+  if(!currentChat){
+    showToast('Pilih kontak terlebih dahulu.');
+    return;
+  }
+
+  const input=$('messageInput');
+  const text=input.value.trim();
+
+  if(!text)return;
+
+  if(!data.chats[currentChat]){
+    data.chats[currentChat]=[];
+  }
+
+  data.chats[currentChat].push({
+    text,
+    mine:true,
+    time:new Date().toLocaleTimeString('id-ID',{
+      hour:'2-digit',
+      minute:'2-digit'
+    })
+  });
+
+  input.value='';
+
+  save();
+  renderMessages();
+  renderChats();
+
+  showToast('Pesan disimpan di perangkat ini.');
 });
 
-function openChat(id){
- const c=data.chats.find(x=>x.id===id);if(!c)return;
- activeChat=id;c.unread=false;
- $('welcome').style.display='none';$('messages').style.display='flex';$('compose').style.display='flex';
- $('conversationHeader').innerHTML=`
- <div class="header-user">
-  <button class="round-btn mobile-back" style="display:none" onclick="backToChatList()">‹</button>
-  <div class="chat-avatar" style="${avatarStyle(c.id)}">${escapeHtml((c.name||'?')[0].toUpperCase())}</div>
-  <div><div class="header-title">${escapeHtml(c.name)}</div><div class="header-sub">${c.group?'Nexora group':'Conversation'}</div></div>
- </div>
- <div class="header-actions">
-  <button class="round-btn" onclick="toast('Voice calling requires the online service')">☎</button>
-  <button class="round-btn" onclick="toast('Video calling requires the online service')">▣</button>
-  <button class="round-btn" onclick="toast('More options coming soon')">•••</button>
- </div>`;
- renderMessages();renderChats();
- if(window.innerWidth<=650)$('mobileChatList').classList.remove('show');
-}
-function backToChatList(){
- activeChat=null;$('welcome').style.display='block';$('messages').style.display='none';$('compose').style.display='none';
- $('conversationHeader').innerHTML=`
- <div><div class="header-title">Welcome to Nexora ✨</div><div class="small-muted">Your colorful communication space</div></div>
- <div class="header-actions"><button class="action-btn" onclick="openModal('contact')">＋ New Chat</button><button class="action-btn primary" onclick="openModal('group')">✦ Create Group</button></div>`;
- $('mobileChatList').classList.add('show');renderChats();
-}
-function renderMessages(){
- const c=data.chats.find(x=>x.id===activeChat);if(!c)return;
- if(!Array.isArray(c.messages))c.messages=[];
- $('messages').innerHTML='<div class="date-line">TODAY</div>'+
- (c.messages.length?c.messages.map(m=>`
- <div class="message ${m.mine?'mine':''}"><div class="bubble">${escapeHtml(m.text)}<div class="msg-time">${escapeHtml(m.time||'Now')} ${m.mine?'✓✓':''}</div></div></div>`).join(''):
- '<div class="empty"><div class="empty-art">✉</div><h2>Start a conversation</h2><p>Send your first message.</p></div>');
- $('messages').scrollTop=$('messages').scrollHeight;
-}
-function sendMessage(e){
- e.preventDefault();const input=$('messageInput'),value=input.value.trim();
- if(!value||!activeChat)return;
- const c=data.chats.find(x=>x.id===activeChat);if(!c)return;
- const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
- c.messages.push({text:value,mine:true,time});c.last='You: '+value;c.time='Now';
- input.value='';save();renderMessages();
-}
+/* =====================================
+   CONTACTS
+===================================== */
 
 function renderContacts(){
- const q=($('contactSearch')?.value||'').toLowerCase();
- const list=data.contacts.filter(c=>(c.name||'').toLowerCase().includes(q)||(c.key||'').toLowerCase().includes(q));
- $('contactsList').innerHTML=list.length?list.map((c,i)=>`
- <div class="contact-row">
-  <div class="chat-avatar" style="${avatarStyle(i)}">${escapeHtml((c.name||'?').charAt(0).toUpperCase())}</div>
-  <div class="detail"><strong>${escapeHtml(c.name)}</strong><small>${escapeHtml(c.key)}</small></div>
-  <button class="round-btn" onclick="startContactChat('${escapeHtml(c.key)}')">▣</button>
- </div>`).join(''):'<div class="empty"><div class="empty-art">👥</div><h2>No contacts yet</h2><p>Add a contact using their NEXORA KEY.</p></div>';
+
+  const container=$('contactList');
+
+  if(!data.contacts.length){
+
+    container.innerHTML=`
+      <div class="empty-state">
+        <div class="empty-icon">♙</div>
+        <h3>No contacts yet</h3>
+        <p>Tambahkan teman untuk mulai membangun jaringanmu.</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  container.innerHTML=data.contacts.map(contact=>`
+
+    <div class="contact-row">
+
+      <div class="avatar">
+        ${escapeHTML(contact.name.charAt(0).toUpperCase())}
+      </div>
+
+      <div class="contact-info">
+        <strong>${escapeHTML(contact.name)}</strong>
+        <small>${escapeHTML(contact.key)}</small>
+      </div>
+
+      <button class="secondary-btn"
+        onclick="openChat('${escapeHTML(contact.key)}')">
+        Message
+      </button>
+
+    </div>
+
+  `).join('');
 }
-function startContactChat(key){
- const contact=data.contacts.find(c=>c.key===key);if(!contact)return;
- let chat=data.chats.find(c=>c.contactKey===key);
- if(!chat){
-  chat={id:newId(),name:contact.name,contactKey:key,group:false,unread:false,last:'New conversation',time:'Now',messages:[]};
-  data.chats.unshift(chat);
- }
- save();switchPage('chat');openChat(chat.id);
+
+function openModal(){
+  $('friendKeyInput').value='';
+  $('modalOverlay').classList.add('show');
 }
+
+function closeModal(){
+  $('modalOverlay').classList.remove('show');
+}
+
+function confirmModal(){
+
+  const key=$('friendKeyInput').value.trim().toUpperCase();
+
+  if(!/^NX-[A-Z0-9]{4}-[0-9]{4}$/.test(key)){
+    showToast('Format Nexora Key tidak valid.');
+    return;
+  }
+
+  if(key===currentUser?.key){
+    showToast('Kamu tidak bisa menambahkan akun sendiri.');
+    return;
+  }
+
+  if(data.contacts.some(contact=>contact.key===key)){
+    showToast('Kontak sudah ada.');
+    return;
+  }
+
+  /*
+    Pencarian akun berdasarkan Nexora Key belum terhubung
+    ke database. Jangan menambahkan kontak palsu.
+  */
+
+  showToast('Pencarian akun belum terhubung ke server.');
+  closeModal();
+}
+
+/* =====================================
+   STORIES
+===================================== */
 
 function renderStories(){
- const row=$('storyRow');
- row.innerHTML=`
-  <div class="story" onclick="openModal('story')">
-   <div class="story-ring"><div style="color:#f472b6">＋</div></div>
-   <small>Your Story</small>
-  </div>
-  ${data.stories.map((s,i)=>`
-   <div class="story">
-    <div class="story-ring"><div>${i+1}</div></div>
-    <small>${escapeHtml((s.text||'').slice(0,12))}</small>
-   </div>
-  `).join('')}
- `;
- $('storyEmptyTitle').textContent=data.stories.length?'Your stories are ready':'No stories yet';
+
+  const container=$('storyList');
+
+  container.innerHTML=`
+    <div class="story story-add" onclick="showToast('Upload story belum tersedia.')">
+      <div class="story-ring">＋</div>
+      <span>Your Story</span>
+    </div>
+  `;
+
+  data.stories.forEach(story=>{
+
+    const item=document.createElement('div');
+    item.className='story';
+
+    item.innerHTML=`
+      <div class="story-ring">
+        <div class="avatar">${escapeHTML(story.name.charAt(0))}</div>
+      </div>
+      <span>${escapeHTML(story.name)}</span>
+    `;
+
+    container.appendChild(item);
+  });
 }
+
+/* =====================================
+   CALL HISTORY
+===================================== */
+
 function renderCalls(){
- const el=$('callHistory');
- if(!data.calls.length){
-  el.innerHTML='<div class="empty"><div class="empty-art">📞</div><h2>No recent calls</h2><p>Your call history will appear here when calls are connected.</p></div>';
-  return;
- }
- el.innerHTML=data.calls.map(c=>`<div class="call-row"><div class="call-icon">☎</div><div class="detail"><strong>${escapeHtml(c.name)}</strong><small>${escapeHtml(c.type)} · ${escapeHtml(c.time)}</small></div></div>`).join('');
+
+  const container=$('page-call');
+
+  if(!data.calls.length)return;
+
 }
+
+/* =====================================
+   PROFILE
+===================================== */
+
+function editProfile(){
+
+  if(!currentUser)return;
+
+  const name=prompt(
+    'Masukkan nama tampilan baru:',
+    currentUser.name
+  );
+
+  if(!name || !name.trim())return;
+
+  const cleanName=name.trim().slice(0,40);
+
+  currentUser.name=cleanName;
+
+  $('sidebarName').textContent=cleanName;
+
+  $('sidebarAvatar').textContent=
+    cleanName.charAt(0).toUpperCase();
+
+  showToast('Nama tampilan diperbarui sementara.');
+}
+
 function copyKey(){
- if(navigator.clipboard?.writeText){
-  navigator.clipboard.writeText(data.key).then(()=>toast('NEXORA KEY copied!')).catch(()=>toast('Your key: '+data.key));
- }else toast('Your key: '+data.key);
-}
 
-function openModal(type){
- modalType=type;
- const titles={
- group:'Create Your Group',
- story:'Share a Story',
- newCall:'Start a Call',
- contact:'Add New Contact',
- profile:'Edit Profile'
- };
- const desc={
- group:'Create a group conversation.',
- story:'Write something you would like to share.',
- newCall:'Choose a contact to start a call.',
- contact:'Enter the unique NEXORA KEY of the account you want to add. The account profile will be found automatically.',
- profile:'Update your profile information. Your NEXORA KEY will not change.'
- };
- $('modalTitle').textContent=titles[type]||'Nexora';
- $('modalDescription').textContent=desc[type]||'';
- const fields={
- group:'<label class="field-label">GROUP NAME</label><input id="modalInput" maxlength="35" placeholder="Enter your group name...">',
- story:'<label class="field-label">YOUR STORY</label><textarea id="modalInput" maxlength="250" placeholder="What is happening today?"></textarea>',
- newCall:`<label class="field-label">SELECT CONTACT</label><select id="modalInput"><option value="">Choose a contact</option>${data.contacts.map(c=>`<option value="${escapeHtml(c.key)}">${escapeHtml(c.name)}</option>`).join('')}</select>`,
- contact:`
-  <label class="field-label">NEXORA KEY</label>
-  <input id="modalInput" placeholder="NX-ABCD-1234" maxlength="12" autocomplete="off" autocapitalize="characters">
-  <div class="info-note">Enter the account's NEXORA KEY. You don't need to enter their name or username. The profile will be retrieved automatically when the online account service is connected.</div>
- `,
- profile:`<label class="field-label">DISPLAY NAME</label><input id="modalInput" maxlength="35" value="${escapeHtml(data.name)}" placeholder="Your display name"><label class="field-label">USERNAME</label><input id="modalExtra" maxlength="25" value="${escapeHtml(data.username)}" placeholder="Your username"><div class="info-note">Your NEXORA KEY stays the same when you edit your profile.</div>`
- };
- $('modalFields').innerHTML=fields[type]||'';
- $('modalConfirm').textContent={
- group:'Create Group',
- story:'Share Story',
- newCall:'Continue',
- contact:'Find Account',
- profile:'Save Profile'
- }[type]||'Continue';
- $('overlay').classList.add('show');
- setTimeout(()=>$('modalInput')?.focus(),100);
-}
-function closeModal(){
- $('overlay').classList.remove('show');
- modalType='';
-}
-function confirmModal(){
- const value=($('modalInput')?.value||'').trim();
-
- if(modalType==='contact'){
-  const key=value.toUpperCase();
-
-  if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key)){
-   toast('Invalid NEXORA KEY format');
-   return;
-  }
-  if(key===data.key){
-   toast('You cannot add your own account');
-   return;
-  }
-  if(data.contacts.some(c=>c.key===key)){
-   toast('This contact is already added');
-   return;
+  if(!currentUser?.key){
+    showToast('Nexora Key tidak ditemukan.');
+    return;
   }
 
-  closeModal();
-  toast('Account lookup is not connected yet. Connect the Nexora database to find accounts.');
-  return;
- }
+  if(navigator.clipboard?.writeText){
 
- if(modalType==='group'){
-  if(!value){toast('Enter a group name');return}
-  const c={id:newId(),name:value,group:true,unread:false,last:'Group created',time:'Now',messages:[]};
-  data.chats.unshift(c);closeModal();save();switchPage('chat');openChat(c.id);toast('Group created on this device');return;
- }
- if(modalType==='story'){
-  if(!value){toast('Write something first');return}
-  data.stories.unshift({text:value,time:Date.now()});closeModal();save();toast('Story saved on this device');return;
- }
- if(modalType==='newCall'){
-  if(!value){toast('Select a contact first');return}
-  closeModal();toast('Calling requires the Nexora calling service');return;
- }
- if(modalType==='profile'){
-  const username=($('modalExtra')?.value||'').trim().replace(/^@/,'');
-  if(!value||!username){toast('Complete your profile');return}
-  data.name=value;data.username=username;closeModal();save();toast('Profile updated on this device');
- }
-}
-function toggleSetting(el){
- el.querySelector('.toggle')?.classList.toggle('on');
- toast('Preference changed in this preview');
-}
-document.querySelectorAll('[data-call-filter]').forEach(btn=>{
- btn.addEventListener('click',()=>{
-  document.querySelectorAll('[data-call-filter]').forEach(b=>b.classList.toggle('active',b===btn));
-  toast(btn.dataset.callFilter+' calls');
- });
-});
+    navigator.clipboard.writeText(currentUser.key)
+      .then(()=>showToast('Nexora Key berhasil disalin.'))
+      .catch(()=>showToast('Tidak dapat menyalin key.'));
 
-updateProfile();
-renderChats();
-renderContacts();
-renderStories();
-renderCalls();
-if(window.innerWidth<=650)$('mobileChatList').classList.add('show');
+  }else{
+
+    const input=document.createElement('textarea');
+    input.value=currentUser.key;
+    document.body.appendChild(input);
+    input.select();
+
+    try{
+      document.execCommand('copy');
+      showToast('Nexora Key berhasil disalin.');
+    }catch{
+      showToast('Tidak dapat menyalin key.');
+    }
+
+    input.remove();
+  }
+}
+
+/* =====================================
+   TOAST
+===================================== */
+
+let toastTimer;
+
+function showToast(message){
+
+  const toast=$('toast');
+
+  toast.textContent=message;
+  toast.classList.add('show');
+
+  clearTimeout(toastTimer);
+
+  toastTimer=setTimeout(()=>{
+    toast.classList.remove('show');
+  },2600);
+}
+
+/* =====================================
+   MOBILE BEHAVIOR
+===================================== */
+
+function setupMobile(){
+
+  if(window.innerWidth<=650){
+
+    $('mobileChatList').classList.add('show');
+    $('mainContent').classList.remove('show');
+
+  }else{
+
+    $('mobileChatList').classList.remove('show');
+    $('mainContent').classList.add('show');
+
+  }
+}
+
+window.addEventListener('resize',setupMobile);
+
+/* =====================================
+   START APPLICATION
+===================================== */
+
+async function startNexora(){
+
+  setupMobile();
+
+  if(!initializeSupabase())return;
+
+  await restoreNexoraSession();
+
+}
+
+startNexora();
+
 </script>
+
 </body>
 </html>
