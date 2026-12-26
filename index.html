@@ -393,8 +393,84 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .page:not([data-page="chat"])>*{flex-shrink:0}
 .page:not([data-page="chat"]) .page-content,.page[data-page="settings"] .page-content{flex:none;overflow:visible}
 </style>
+<style>
+/* mode terang lembut */
+html.light{--bg:#dfdce9;--panel:#e9e7f1;--line:#2a214014;--muted:#5f5b75;--white:#29263a}
+html.light body{background:#dfdce9}
+html.light .panel,html.light .main,html.light .mobile-chat-list,html.light .modal,html.light .setting-card,html.light .auth-card{background:#e9e7f1;color:#29263a}
+html.light .search,html.light .modal input,html.light .modal textarea,html.light .modal select,html.light .compose-input{background:#dcd9e8;color:#29263a}
+html.light .hero-banner,html.light .key-card{color:#fff;filter:saturate(.82) brightness(.95)}
+/* animasi ringan */
+.mobile-nav,.modal-overlay{backdrop-filter:none}
+.page.active[data-page="settings"]{animation:slideRight .22s ease-out;will-change:transform}
+#profileView{transition:transform .22s ease-out,visibility .22s;will-change:transform}
+@keyframes slideRight{from{transform:translate3d(100%,0,0)}to{transform:translate3d(0,0,0)}}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+.page{animation-duration:.16s}
+/* sentuhan visual */
+.set-row{margin:0 14px 8px;padding:14px 16px;border-radius:17px;background:#8b5cf60f;transition:transform .12s}
+.set-row:active{transform:scale(.98)}
+.set-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#8b5cf629;font-size:18px}
+.set-preview .photo-preview{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #a78bfa}
+.action-btn:active,.round-btn:active,.mobile-nav button:active{transform:scale(.95)}
+/* layar pembuka */
+#splash{display:none;position:fixed;inset:0;z-index:2000;background:var(--bg);place-items:center}
+#splash div{width:76px;height:76px;border-radius:24px;display:grid;place-items:center;font-size:38px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899 65%,#22d3ee);animation:pulse 1.1s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.1)}}
+html.booting #splash{display:grid}
+html.booting #authScreen{display:none}
+</style>
+<script>
+try{
+ if(JSON.parse(localStorage.getItem('nexora_prefs'))?.light)document.documentElement.classList.add('light');
+ if(localStorage.getItem('sb-cogczsmwbczvuihrthxi-auth-token'))document.documentElement.classList.add('booting');
+}catch(e){}
+</script>
+<style>
+.st-row{display:flex;gap:9px;overflow-x:auto;padding-bottom:18px;scrollbar-width:none}
+.st-card{position:relative;flex:0 0 102px;height:176px;border:0;border-radius:16px;overflow:hidden;background:#8b5cf626 center/cover;color:#fff;padding:0;text-align:left}
+.st-card:after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(transparent,#0009)}
+.st-ring{position:absolute;top:9px;left:9px;width:42px;height:42px;border-radius:50%;border:2px solid #a78bfa;padding:2px;display:grid;place-items:center;font-weight:800}
+.st-ring img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.st-ring i{position:absolute;right:-6px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:#8b5cf6;display:grid;place-items:center;font-style:normal;font-size:13px}
+.st-text{position:absolute;inset:60px 8px 34px;overflow:hidden;font-size:12px;text-align:center;overflow-wrap:anywhere}
+.st-card b{position:absolute;left:9px;bottom:9px;z-index:1;font-size:11px}
+.st-mine{color:var(--white)}.st-mine:after{display:none}
+.st-item{display:flex;gap:13px;align-items:center;width:100%;background:none;border:0;padding:10px 0;text-align:left}
+.st-thumb{width:52px;height:52px;flex-shrink:0;border-radius:50%;border:3px solid #a78bfa;background:center/cover}
+.st-item strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.st-item small,.st-none{color:var(--muted);font-size:12px}
+.st-fab{position:fixed;right:18px;bottom:85px;z-index:9;display:flex;flex-direction:column;align-items:center;gap:12px}
+.st-fab button,.st-fab label{display:grid;place-items:center;border:0;cursor:pointer;width:46px;height:46px;border-radius:15px;background:var(--panel);box-shadow:0 4px 14px #0005;font-size:20px}
+.st-fab label{width:58px;height:58px;border-radius:19px;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+#storyView{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#111 center/contain no-repeat;color:#fff}
+#storyView p{padding:25px;font:700 24px Outfit;text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}
+.st-bar{position:absolute;top:8px;left:10px;right:10px;height:3px;background:#fff5}
+.st-bar span{display:block;height:100%;background:#fff;transform-origin:left;animation:stbar 5s linear forwards}
+@keyframes stbar{from{transform:scaleX(0)}}
+.st-top{position:absolute;top:20px;left:10px;right:10px;display:flex;gap:12px;align-items:center;text-shadow:0 1px 4px #000}
+.st-top strong{flex:1;font-size:13px}
+.st-top button{background:#0006;border:0;border-radius:50%;width:38px;height:38px;color:#fff}
+</style>
+<style>
+.ic{width:23px;height:23px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.set-search{margin:0 14px 18px}
+html.bigtext .message .bubble{font-size:15px}
+</style>
+<style>
+.nx-badge{width:16px;height:16px;vertical-align:-3px;margin-left:5px}
+.ch-pic{width:52px;height:52px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#8b5cf6,#22d3ee)}
+#channelView{position:fixed;inset:0;z-index:17;background:var(--bg);display:flex;flex-direction:column}
+.ch-posts{flex:1;overflow:auto;padding:16px}
+.ch-post{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-post small{display:block;color:var(--muted);font-size:10px;margin-top:7px}
+.ch-post button{background:none;border:0;color:#f472b6;font-size:11px;padding:6px 0 0}
+.ch-send{display:flex;gap:9px;padding:12px}
+.modal{max-height:85dvh;overflow:auto}
+</style>
 </head>
 <body>
+<div id="splash" aria-label="Memuat"><div>✦</div></div>
 <!-- LOGIN & REGISTER -->
 
 <section class="auth-screen" id="authScreen">
@@ -456,12 +532,12 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
  <aside class="panel sidebar">
   <div class="brand"><div class="logo">✦</div><div class="brand-text"><div class="brand-name">NEXORA</div><div class="brand-sub">CONNECT BEYOND LIMITS</div></div></div>
   <div class="section-label">MENU</div>
-  <button class="nav active" data-page="chat"><span class="nav-icon">▣</span><span class="nav-label">Chat</span></button>
-  <button class="nav" data-page="stories"><span class="nav-icon">◉</span><span class="nav-label">Stories</span></button>
-  <button class="nav" data-page="call"><span class="nav-icon">☎</span><span class="nav-label">Call</span></button>
-  <button class="nav" data-page="contacts"><span class="nav-icon">♧</span><span class="nav-label">Contacts</span></button>
+  <button class="nav active" data-page="chat"><span class="nav-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><span class="nav-label">Chat</span></button>
+  <button class="nav" data-page="stories"><span class="nav-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="4"/></svg></span><span class="nav-label">Stories</span></button>
+  <button class="nav" data-page="call"><span class="nav-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span><span class="nav-label">Call</span></button>
+  <button class="nav" data-page="contacts"><span class="nav-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500"/></svg></span><span class="nav-label">Contacts</span></button>
   <div class="section-label" style="margin-top:20px">PREFERENCES</div>
-  <button class="nav" data-page="settings"><span class="nav-icon">⚙</span><span class="nav-label">Setting</span></button>
+  <button class="nav" data-page="settings"><span class="nav-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.500 3h3l.5 2.500 1.700 1 2.400-.8 1.500 2.600-1.900 1.700v2l1.900 1.700-1.500 2.600-2.400-.8-1.700 1-.5 2.500h-3l-.5-2.500-1.700-1-2.400.8-1.5-2.600L6.300 13v-2L4.400 9.300l1.500-2.600 2.400.8 1.700-1z"/></svg></span><span class="nav-label">Setting</span></button>
   <div class="sidebar-bottom">
    <div class="profile-card"><div class="avatar" id="sideAvatar">N</div><div class="profile-info"><div class="profile-name" id="sideName">Nexora User</div><div class="profile-status">● Active now</div></div><button class="dots" style="background:none;border:0" onclick="openProfile()">•••</button></div>
   </div>
@@ -514,12 +590,19 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
   </section>
 
   <section class="page" data-page="stories">
-   <div class="page-heading"><h1>Stories <span style="color:#f472b6">✦</span></h1><div class="small-muted">Share your moments with everyone.</div></div>
+   <div class="page-heading"><h1>Stories</h1></div>
    <div class="page-content">
-    <div class="hero-banner"><h2>Your moments, your story.</h2><p>Little moments can create beautiful memories. Share something today.</p><button onclick="openModal('story')">＋ Add Your Story</button></div>
+    <div class="section-title">Status</div>
+    <div class="st-row" id="storyRow"></div>
+    <div class="section-title">Channels</div>
+    <button class="action-btn primary" onclick="newChannel()">＋ Buat Saluran</button>
+    <div id="channelList"></div>
     <div class="section-title">Recent Stories</div>
-    <div class="story-row" id="storyRow"></div>
-    <div class="empty" style="padding:20px"><div class="empty-art" style="width:95px;height:95px;font-size:40px">🌈</div><h2 id="storyEmptyTitle">No stories yet</h2><p>When you or your contacts share stories, they'll appear here.</p></div>
+    <div id="storyList"></div>
+   </div>
+   <div class="st-fab">
+    <button onclick="openModal('story')" aria-label="Tulis story">✎</button>
+    <label aria-label="Story foto">📷<input type="file" accept="image/*" hidden onchange="addPhotoStory(this)"></label>
    </div>
   </section>
 
@@ -555,25 +638,31 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
   <section class="page" data-page="settings">
    <div class="page-heading"><button class="round-btn" onclick="event.stopPropagation();switchPage('chat')" aria-label="Kembali">←</button></div>
    <div class="page-content">
+    <div class="search set-search"><span>⌕</span><input placeholder="Search..." oninput="filterSettings(this.value)"></div>
     <div class="set-preview" onclick="openProfile()"><div class="photo-preview" id="settingAvatar"></div><strong id="setName"></strong><small id="setUser"></small></div>
-<div class="set-row" onclick="toast('Langganan segera hadir')"><span class="set-icon">💎</span><div class="set-text"><strong>Subscription</strong><small>Coming soon</small></div></div>
+<div class="set-row" onclick="toast('Fitur langganan segera hadir')"><span class="set-icon">💎</span><div class="set-text"><strong>Subscription</strong><small id="subText">Coming soon</small></div></div>
 <div class="set-row" onclick="openProfile()"><span class="set-icon">🔑</span><div class="set-text"><strong>Account</strong><small>Name, photo, bio, Nexora Key, links</small></div></div>
+<div class="set-row" onclick="openChats()"><span class="set-icon">💬</span><div class="set-text"><strong>Chats</strong><small>Wallpaper, font size, backup</small></div></div>
 <div class="set-row" onclick="openPrivacy()"><span class="set-icon">🔒</span><div class="set-text"><strong>Privacy</strong><small>Hide key, delete local data</small></div></div>
 <div class="set-row" onclick="openSecurity()"><span class="set-icon">🛡️</span><div class="set-text"><strong>Security</strong><small>Password and devices</small></div></div>
 <div class="set-row" id="notifRow" onclick="toggleNotif()"><span class="set-icon">🔔</span><div class="set-text"><strong>Notifications</strong><small>Messages and call alerts</small></div><div class="toggle"></div></div>
 <div class="set-row" id="themeRow" onclick="toggleTheme()"><span class="set-icon">🎨</span><div class="set-text"><strong>Appearance</strong><small>Dark mode</small></div><div class="toggle"></div></div>
 <div class="set-row" onclick="toggleLang()"><span class="set-icon">🌐</span><div class="set-text"><strong>App language</strong><small id="langName">English</small></div></div>
+<div class="set-row" onclick="openStorage()"><span class="set-icon">💾</span><div class="set-text"><strong>Storage</strong><small>Data used on this device</small></div></div>
+<div class="set-row" onclick="openHelp()"><span class="set-icon">❓</span><div class="set-text"><strong>Help</strong><small>How to use Nexora</small></div></div>
+<div class="set-row" onclick="inviteFriend()"><span class="set-icon">👥</span><div class="set-text"><strong>Invite a friend</strong><small>Share the Nexora link</small></div></div>
 <div class="set-row" onclick="openAbout()"><span class="set-icon">ⓘ</span><div class="set-text"><strong>About Nexora</strong><small>Version 2.0</small></div></div>
+<div class="set-row" id="adminRow" style="display:none" onclick="openAdmin()"><span class="set-icon">👑</span><div class="set-text"><strong>Control Center</strong><small>Owner &amp; admin</small></div></div>
 <div class="set-row" onclick="logoutNexora()"><span class="set-icon">⇥</span><div class="set-text"><strong>Logout</strong><small>Sign out of this account</small></div></div>
    </div>
   </section>
 
   <nav class="mobile-nav">
-   <button class="active" data-page="chat"><span>▣</span>Chat</button>
-   <button data-page="stories"><span>◉</span>Stories</button>
-   <button data-page="call"><span>☎</span>Call</button>
-   <button data-page="contacts"><span>♧</span>Contacts</button>
-   <button data-page="settings"><span>⚙</span>Setting</button>
+   <button class="active" data-page="chat"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>Chat</button>
+   <button data-page="stories"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="4"/></svg></span>Stories</button>
+   <button data-page="call"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>Call</button>
+   <button data-page="contacts"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500"/></svg></span>Contacts</button>
+   <button data-page="settings"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.500 3h3l.5 2.500 1.700 1 2.400-.8 1.500 2.600-1.900 1.700v2l1.900 1.700-1.500 2.600-2.400-.8-1.700 1-.5 2.500h-3l-.5-2.500-1.700-1-2.400.8-1.5-2.600L6.300 13v-2L4.400 9.300l1.500-2.600 2.400.8 1.700-1z"/></svg></span>Setting</button>
   </nav>
  </main>
 </div>
@@ -738,7 +827,7 @@ async function saveField(){
 }
 let prefs={notif:false,light:false,lang:'en',hideKey:false};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('nexora_prefs'))||{})}catch(e){}
-function savePrefs(){try{localStorage.setItem('nexora_prefs',JSON.stringify(prefs))}catch(e){}applyPrefs()}
+function savePrefs(){queueMicrotask(applyChatPrefs);try{localStorage.setItem('nexora_prefs',JSON.stringify(prefs))}catch(e){}applyPrefs()}
 function applyPrefs(){
  document.documentElement.classList.toggle('light',prefs.light);
  document.querySelector('#notifRow .toggle').classList.toggle('on',prefs.notif);
@@ -796,7 +885,7 @@ async function logoutAll(){
 function openAbout(){openPanel('About Nexora','Nexora, Connect Beyond Limits. Versi 2.0 (preview). Chat, grup, story, dan panggilan belum terhubung antar pengguna.','')}
 function translateUI(){
  if(prefs.lang!=='id')return;
- const words={'Subscription':'Langganan','Coming soon':'Segera hadir','Name, photo, bio, Nexora Key, links':'Nama, foto, bio, Nexora Key, link','Hide key, delete local data':'Sembunyikan key, hapus data lokal','Password and devices':'Password dan perangkat','App language':'Bahasa aplikasi','Sign out of this account':'Keluar dari akun ini','Version 2.0':'Versi 2.0','＋ Add Contact':'＋ Tambah Kontak','Stories':'Cerita','Call':'Panggilan','Calls':'Panggilan','Contacts':'Kontak','Setting':'Setelan','Settings':'Setelan','Account':'Akun','Preferences':'Preferensi','About':'Tentang','Session':'Sesi','Profile':'Profil','Privacy':'Privasi','Security':'Keamanan','Notifications':'Notifikasi','Appearance':'Tampilan','Language':'Bahasa','Logout':'Keluar','About Nexora':'Tentang Nexora','Manage your profile information':'Kelola informasi profilmu','Control who can contact you':'Atur privasimu','Manage your account security':'Kelola keamanan akunmu','Messages and call alerts':'Pemberitahuan pesan dan panggilan','Your space. Your style.':'Ruangmu. Gayamu.','Manage your account, privacy, notifications, and app preferences.':'Kelola akun, privasi, notifikasi, dan preferensi.','Make Nexora feel like yours.':'Jadikan Nexora milikmu.','Messages':'Pesan','Your conversations':'Percakapanmu','All':'Semua','Unread':'Belum dibaca','Groups':'Grup','Recent Stories':'Cerita Terbaru','Call History':'Riwayat Panggilan','My Contacts':'Kontak Saya'};
+ const words={'Chats':'Chat','Wallpaper, font size, backup':'Wallpaper, ukuran teks, cadangan','Storage':'Penyimpanan','Data used on this device':'Data di perangkat ini','Help':'Bantuan','How to use Nexora':'Cara memakai Nexora','Invite a friend':'Undang teman','Share the Nexora link':'Bagikan link Nexora','Subscription':'Langganan','Coming soon':'Segera hadir','Name, photo, bio, Nexora Key, links':'Nama, foto, bio, Nexora Key, link','Hide key, delete local data':'Sembunyikan key, hapus data lokal','Password and devices':'Password dan perangkat','App language':'Bahasa aplikasi','Sign out of this account':'Keluar dari akun ini','Version 2.0':'Versi 2.0','＋ Add Contact':'＋ Tambah Kontak','Stories':'Cerita','Call':'Panggilan','Calls':'Panggilan','Contacts':'Kontak','Setting':'Setelan','Settings':'Setelan','Account':'Akun','Preferences':'Preferensi','About':'Tentang','Session':'Sesi','Profile':'Profil','Privacy':'Privasi','Security':'Keamanan','Notifications':'Notifikasi','Appearance':'Tampilan','Language':'Bahasa','Logout':'Keluar','About Nexora':'Tentang Nexora','Manage your profile information':'Kelola informasi profilmu','Control who can contact you':'Atur privasimu','Manage your account security':'Kelola keamanan akunmu','Messages and call alerts':'Pemberitahuan pesan dan panggilan','Your space. Your style.':'Ruangmu. Gayamu.','Manage your account, privacy, notifications, and app preferences.':'Kelola akun, privasi, notifikasi, dan preferensi.','Make Nexora feel like yours.':'Jadikan Nexora milikmu.','Messages':'Pesan','Your conversations':'Percakapanmu','All':'Semua','Unread':'Belum dibaca','Groups':'Grup','Recent Stories':'Cerita Terbaru','Call History':'Riwayat Panggilan','My Contacts':'Kontak Saya'};
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  let node;
  while((node=walker.nextNode())){
@@ -817,6 +906,37 @@ async function addContact(key){
   data.contacts.push({key,name:person.display_name||person.usn,avatar:person.avatar_url||''});
   save();toast('Kontak ditambahkan');
  }catch(error){toast('Gagal: '+error.message)}
+}
+function filterSettings(q){
+ document.querySelectorAll('.set-row').forEach(r=>r.style.display=(r.id!=='adminRow'||isStaff())&&r.textContent.toLowerCase().includes(q.trim().toLowerCase())?'':'none');
+}
+const WALLS={default:'',ungu:'linear-gradient(160deg,#8b5cf633,#ec489922)',biru:'linear-gradient(160deg,#22d3ee26,#60a5fa30)',hijau:'linear-gradient(160deg,#34d39926,#22d3ee1f)'};
+function applyChatPrefs(){
+ $('messages').style.backgroundImage=WALLS[prefs.wall]||'';
+ document.documentElement.classList.toggle('bigtext',!!prefs.big);
+}
+function openChats(){
+ const b=(label,fn)=>'<button class="action-btn" style="width:100%;margin-top:10px" onclick="'+fn+'">'+label+'</button>';
+ openPanel('Chats','Wallpaper: '+(prefs.wall||'default')+'. Ukuran teks: '+(prefs.big?'besar':'normal')+'.',
+  b('Ganti wallpaper chat','nextWall()')+b('Ubah ukuran teks','prefs.big=!prefs.big;savePrefs();openChats()')+b('Unduh cadangan chat','backupChats()'));
+}
+function nextWall(){const k=Object.keys(WALLS);prefs.wall=k[(k.indexOf(prefs.wall||'default')+1)%k.length];savePrefs();openChats()}
+function backupChats(){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data.chats,null,2)],{type:'application/json'}));
+ a.download='nexora-chat.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function openStorage(){
+ const kb=Math.ceil(new Blob([JSON.stringify(data)]).size/1024);
+ openPanel('Storage',data.chats.length+' chat, '+data.stories.length+' story, '+data.contacts.length+' kontak. Terpakai sekitar '+kb+' KB.','<button class="action-btn" style="width:100%;margin-top:10px" onclick="clearLocal()">Hapus chat dan story</button>');
+}
+function openHelp(){openPanel('Help','Tambah teman lewat Contacts memakai Nexora Key. Ubah foto dan bio di Account. Pesan dan story belum terkirim ke orang lain.','')}
+async function inviteFriend(){
+ const url=location.origin+location.pathname;
+ try{
+  if(navigator.share)await navigator.share({title:'Nexora',url});
+  else{await navigator.clipboard.writeText(url);toast('Link disalin')}
+ }catch(error){if(error.name!=='AbortError')toast(url)}
 }
 function updateProfile(){
  renderProfile();
@@ -924,21 +1044,45 @@ function startContactChat(key){
  save();switchPage('chat');openChat(chat.id);
 }
 
+function liveStories(){return data.stories.filter(x=>Date.now()-x.time<86400000)}
+function storyTime(x){return new Date(x.time).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
+function storyBg(x){
+ if(/^data:image\/jpeg;base64,[\w+\/=]+$/.test(x.image||''))return "background-image:url('"+x.image+"')";
+ const c=colors[Math.floor(x.time/1000)%colors.length];
+ return 'background-image:linear-gradient(160deg,'+c[0]+','+c[1]+')';
+}
 function renderStories(){
- const row=$('storyRow');
- row.innerHTML=`
-  <div class="story" onclick="openModal('story')">
-   <div class="story-ring"><div style="color:#f472b6">＋</div></div>
-   <small>Your Story</small>
-  </div>
-  ${data.stories.map((s,i)=>`
-   <div class="story">
-    <div class="story-ring"><div>${i+1}</div></div>
-    <small>${escapeHtml((s.text||'').slice(0,12))}</small>
-   </div>
-  `).join('')}
- `;
- $('storyEmptyTitle').textContent=data.stories.length?'Your stories are ready':'No stories yet';
+ const list=liveStories();
+ const card=(x,i)=>'<button class="st-card" style="'+storyBg(x)+'" onclick="viewStory('+i+')"><span class="st-ring">'+avatarHtml()+'</span><span class="st-text">'+escapeHtml(x.text||'')+'</span><b>'+storyTime(x)+'</b></button>';
+ $('storyRow').innerHTML='<button class="st-card st-mine" onclick="openModal(\'story\')"><span class="st-ring">'+avatarHtml()+'<i>＋</i></span><b>My Status</b></button>'+list.map(card).join('');
+ $('storyList').innerHTML=list.length?list.map((x,i)=>'<button class="st-item" onclick="viewStory('+i+')"><span class="st-thumb" style="'+storyBg(x)+'"></span><span><strong>'+escapeHtml((x.text||'Foto').slice(0,40))+'</strong><small>'+storyTime(x)+'</small></span></button>').join(''):'<p class="st-none">No stories yet</p>';
+}
+let storyTimer;
+function viewStory(i){
+ const x=liveStories()[i];if(!x)return;
+ closeStory();
+ const v=document.createElement('div');
+ v.id='storyView';v.style.cssText=storyBg(x);
+ v.innerHTML='<div class="st-bar"><span></span></div><div class="st-top"><button onclick="closeStory()">←</button><strong>'+escapeHtml(data.name)+' · '+storyTime(x)+'</strong><button onclick="deleteStory('+x.time+')">🗑</button></div><p>'+escapeHtml(x.text||'')+'</p>';
+ document.body.appendChild(v);
+ storyTimer=setTimeout(closeStory,5000);
+}
+function closeStory(){clearTimeout(storyTimer);$('storyView')?.remove()}
+function deleteStory(time){
+ data.stories=data.stories.filter(x=>x.time!==time);closeStory();save();toast('Story dihapus');
+}
+async function addPhotoStory(input){
+ const file=input.files[0];if(!file)return;
+ try{
+  const img=await createImageBitmap(file);
+  const scale=Math.min(1,720/Math.max(img.width,img.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=img.width*scale;canvas.height=img.height*scale;
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  data.stories=[{text:'',image:canvas.toDataURL('image/jpeg',.7),time:Date.now()},...liveStories()].slice(0,10);
+  save();toast('Story disimpan di perangkat ini');
+ }catch(error){toast('Foto tidak bisa dibuka')}
+ input.value='';
 }
 function renderCalls(){
  const el=$('callHistory');
@@ -1347,6 +1491,7 @@ async function loadAccount(user,fallbackKey=''){
  $('app').classList.remove('auth-hidden');
  save();
  switchPage('chat');
+ loadStaff();
 }
 async function logoutNexora(){
  if(!sb||!confirm('Apakah kamu yakin ingin logout?'))return;
@@ -1354,16 +1499,103 @@ async function logoutNexora(){
  if(error){toast(error.message);return}
  location.reload();
 }
+function doneBooting(){document.documentElement.classList.remove('booting')}
 async function startNexora(){
- if(!initializeSupabase())return;
+ setTimeout(doneBooting,10000);
+ if(!initializeSupabase()){doneBooting();return}
  try{
   const {data:s}=await sb.auth.getSession();
   if(s.session)await loadAccount(s.session.user);
  }catch(error){
   showAuthMessage('Sesi tidak dapat dipulihkan: '+error.message);
  }
+ doneBooting();
 }
+const BADGE='<svg class="nx-badge" viewBox="0 0 24 24" aria-label="Terverifikasi"><path fill="#1d9bf0" d="M12 1l9.5 5.5v11L12 23l-9.500-5.500v-11z"/><path fill="none" stroke="#fff" stroke-width="2.400" d="M7 12.500l3.300 3.300L17 9"/></svg>';
+let channels=[];
+const isStaff=()=>['admin','owner'].includes(data.role);
+async function loadStaff(){
+ const {data:x}=await sb.from('profiles').select('role,premium').eq('id',(await sb.auth.getUser()).data.user.id).maybeSingle();
+ data.role=x?.role||'user';data.premium=!!x?.premium;
+ $('adminRow').style.display=isStaff()?'':'none';
+ $('subText').textContent=data.premium?'Permanen aktif (fitur segera hadir)':'Segera hadir';
+ loadChannels();
+}
+async function loadChannels(){
+ if(!sb)return;
+ const {data:list,error}=await sb.from('channels').select('id,owner_id,name,about,verified').order('verified',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+ if(error){$('channelList').innerHTML='<p class="st-none">Saluran belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
+ channels=list;
+ $('channelList').innerHTML=list.length?list.map(c=>'<button class="st-item" onclick="openChannel(\''+c.id+'\')"><span class="ch-pic">'+escapeHtml(c.name.charAt(0).toUpperCase())+'</span><span><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about||'Saluran Nexora')+'</small></span></button>').join(''):'<p class="st-none">Belum ada saluran</p>';
+}
+function newChannel(){
+ openPanel('Buat Saluran','Maksimal 5 saluran per akun.','<input id="chName" maxlength="40" placeholder="Nama saluran"><textarea id="chAbout" maxlength="200" placeholder="Deskripsi"></textarea><button class="action-btn primary" style="width:100%;margin-top:12px" onclick="createChannel()">Buat</button>');
+}
+async function createChannel(){
+ const name=$('chName').value.trim(),about=$('chAbout').value.trim();
+ if(name.length<3){toast('Nama minimal 3 karakter');return}
+ const {error}=await sb.from('channels').insert({name,about});
+ if(error){toast('Gagal: '+error.message);return}
+ closeModal();toast('Saluran dibuat');loadChannels();
+}
+async function openChannel(id){
+ const c=channels.find(x=>x.id===id);if(!c)return;
+ const {data:u}=await sb.auth.getUser();
+ const mine=u.user.id===c.owner_id;
+ const {data:posts,error}=await sb.from('channel_posts').select('id,body,created_at').eq('channel_id',id).order('created_at',{ascending:false}).limit(100);
+ if(error){toast('Gagal: '+error.message);return}
+ closeChannel();
+ const v=document.createElement('div');v.id='channelView';
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1">'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map(p=>'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+new Date(p.created_at).toLocaleString('id-ID')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
+ document.body.appendChild(v);
+}
+function closeChannel(){$('channelView')?.remove()}
+async function sendPost(id){
+ const body=$('postText').value.trim();if(!body)return;
+ const {error}=await sb.from('channel_posts').insert({channel_id:id,body});
+ if(error){toast('Gagal: '+error.message);return}
+ openChannel(id);
+}
+async function removePost(post,channel){
+ if(!confirm('Hapus postingan ini?'))return;
+ const {error}=await sb.from('channel_posts').delete().eq('id',post);
+ if(error){toast('Gagal: '+error.message);return}
+ openChannel(channel);
+}
+async function removeChannel(id){
+ if(!confirm('Hapus saluran beserta semua postingannya?'))return;
+ const {error}=await sb.from('channels').delete().eq('id',id);
+ if(error){toast('Gagal: '+error.message);return}
+ closeChannel();closeModal();toast('Saluran dihapus');loadChannels();
+}
+function openAdmin(){
+ if(!isStaff())return;
+ const owner=data.role==='owner';
+ openPanel(owner?'Owner Control Center':'Admin Panel','Cari pengguna dengan Nexora Key.','<input id="admKey" placeholder="NX-ABCD-1234" maxlength="12"><button class="action-btn" style="width:100%;margin-top:10px" onclick="adminFind()">Cari pengguna</button><div id="admUser"></div>'+(owner?'<div class="section-title">Centang biru saluran</div><div class="adm-list">'+channels.map(c=>'<button class="action-btn" style="width:100%;margin-top:8px" onclick="verifyChannel(\''+c.id+'\','+!c.verified+')">'+escapeHtml(c.name)+(c.verified?BADGE+' · Cabut':' · Beri centang')+'</button>').join('')+'</div>':''));
+}
+async function adminFind(){
+ const key=$('admKey').value.trim().toUpperCase();
+ const {data:r,error}=await sb.rpc('admin_find',{p_key:key});
+ if(error){toast('Gagal: '+error.message);return}
+ const x=r?.[0];
+ if(!x){$('admUser').textContent='Akun tidak ditemukan';return}
+ const b=(label,fn,on)=>'<button class="action-btn" style="width:100%;margin-top:8px" onclick="adminSet(\''+fn+'\',\''+escapeHtml(key)+'\','+on+')">'+label+'</button>';
+ $('admUser').innerHTML='<p>@'+escapeHtml(x.usn)+' · '+escapeHtml(x.role)+' · '+(x.premium?'Langganan permanen':'Tanpa langganan')+'</p>'+b(x.premium?'Cabut langganan':'Beri langganan permanen','admin_set_premium',!x.premium)+(data.role==='owner'&&x.role!=='owner'?b(x.role==='admin'?'Cabut admin':'Jadikan admin','admin_set_admin',x.role!=='admin'):'');
+}
+async function adminSet(fn,key,on){
+ if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key))return;
+ const {error}=await sb.rpc(fn,{p_key:key,p_on:on});
+ if(error){toast('Gagal: '+error.message);return}
+ toast('Tersimpan');adminFind();
+}
+async function verifyChannel(id,on){
+ const {error}=await sb.rpc('owner_verify',{p_channel:id,p_on:on});
+ if(error){toast('Gagal: '+error.message);return}
+ await loadChannels();openAdmin();
+}
+document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',loadChannels));
 applyPrefs();
+applyChatPrefs();
 translateUI();
 startNexora();
 </script>
