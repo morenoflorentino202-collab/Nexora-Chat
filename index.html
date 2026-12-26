@@ -564,6 +564,33 @@ html.light .dm-box{background:#efedf6}
 .gr-pick{display:block;padding:10px 0;font-size:14px}.modal .gr-pick input{width:auto;margin:0 8px 0 0}
 .gr-who{display:block;font-size:12px;color:#7dd3fc}
 </style>
+<style>
+/* tampilan lebih luwes */
+#dm,#contactInfo,#groupPage,#channelView,#chInfo,#adminView{animation:pageIn .26s cubic-bezier(.22,.8,.3,1)}
+@keyframes pageIn{from{opacity:.3;transform:translate3d(36px,0,0)}}
+.modal{animation:sheetUp .28s cubic-bezier(.22,.9,.3,1.1);border-radius:26px}
+@keyframes sheetUp{from{opacity:0;transform:translateY(40px) scale(.97)}}
+#dmMenu{animation:pop .18s ease-out;transform-origin:top right;border-radius:18px}
+@keyframes pop{from{opacity:0;transform:scale(.8)}}
+#dmList [data-id]>.message{animation:pop .2s ease-out}
+.chat-item{border-radius:20px;margin:2px 0;transition:transform .15s,background .2s}
+.chat-item:active,.pv-row:active,.st-card:active,.contact-row:active{transform:scale(.97)}
+.chat-avatar,.chat-item .chat-avatar{border-radius:50%}
+.st-card{border-radius:22px;transition:transform .15s}
+button{transition:transform .12s,background .2s,filter .2s}
+button:active{filter:brightness(1.15)}
+.action-btn{border-radius:16px}
+#groupPage{position:fixed;inset:0;z-index:19;overflow:auto;background:var(--bg);text-align:center;padding-bottom:30px}
+.ci-card{margin:10px 12px;padding:12px;border-radius:22px;background:var(--panel);border:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+.ci-card p{white-space:pre-wrap;margin:0 0 8px}
+.ci-card>small{color:var(--muted);padding-left:6px}
+.ci-card .pv-row{padding:12px 8px;border-radius:14px}
+.gm-row{display:flex;align-items:center;gap:13px;padding:9px 6px}
+.gm-row>span:nth-child(2){flex:1;min-width:0}
+.gm-row em{font-style:normal;font-size:11px;padding:4px 9px;border-radius:9px;background:#8b5cf633}
+.gm-row button{background:none;border:0;color:#fb7185;font-size:12px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -1001,7 +1028,7 @@ async function addContact(key){
   if(!person){toast('Akun tidak ditemukan');return}
   if(data.contacts.some(c=>c.key===key)){toast('Kontak sudah ada');return}
   data.contacts.push({key,name:person.display_name||person.usn,avatar:person.avatar_url||''});
-  save();toast('Kontak ditambahkan');
+  save();toast('Kontak ditambahkan');refreshStories();
  }catch(error){toast('Gagal: '+error.message)}
 }
 function filterSettings(q){
@@ -1749,7 +1776,7 @@ renderChats=function(){
  const q=($(window.innerWidth<=650?'mobileSearch':'searchChats').value||'').toLowerCase();
  const rows=activeFilter==='groups'?[]:dms.filter(d=>(d.display_name||d.usn).toLowerCase().includes(q)&&(activeFilter!=='unread'||d.unread>0)&&!!flags(d.id).arch===showArchive).sort((a,b)=>!!flags(b.id).pin-!!flags(a.id).pin);
  let html=rows.map(d=>'<div class="chat-item" onclick="openDm(\''+d.id+'\')">'+pic(d)+'<div class="chat-info"><div class="chat-title"><span>'+escapeHtml(d.display_name||d.usn)+(flags(d.id).pin?' 📌':'')+(flags(d.id).mute?' 🔕':'')+'</span><span class="chat-time">'+hm(d.created_at)+'</span></div><div class="chat-preview">'+escapeHtml(d.deleted?'Pesan dihapus':d.body||(d.has_image?'📷 Foto':'🎤 Pesan suara'))+'</div></div>'+(d.unread>0?'<span class="unread">'+Number(d.unread)+'</span>':'')+'</div>').join('');
- if(activeFilter!=='unread')html+=groups.filter(g=>g.name.toLowerCase().includes(q)).map(g=>'<div class="chat-item" onclick="openGroup(\''+g.id+'\')"><span class="chat-avatar dm-pic">'+escapeHtml(g.name.charAt(0).toUpperCase())+'</span><div class="chat-info"><div class="chat-title"><span>'+escapeHtml(g.name)+'</span><span class="chat-time">'+hm(g.created_at)+'</span></div><div class="chat-preview">'+escapeHtml(g.body||'Grup')+'</div></div></div>').join('');
+ if(activeFilter!=='unread')html+=groups.filter(g=>g.name.toLowerCase().includes(q)).map(g=>'<div class="chat-item" onclick="openGroup(\''+g.id+'\')">'+gPic(g)+'<div class="chat-info"><div class="chat-title"><span>'+escapeHtml(g.name)+'</span><span class="chat-time">'+hm(g.created_at)+'</span></div><div class="chat-preview">'+escapeHtml(g.body||'Grup')+'</div></div></div>').join('');
  html=html||'<p class="st-none" style="text-align:center;padding:30px">Belum ada chat. Tambah teman di Contacts.</p>';
  if(showArchive||dms.some(d=>flags(d.id).arch))html='<button class="action-btn adm-btn" onclick="showArchive=!showArchive;renderChats()">'+(showArchive?'← Kembali':'🗄 Diarsipkan')+'</button>'+html;
  $('chatList').innerHTML=html;$('mobileChatItems').innerHTML=html;
@@ -2082,7 +2109,7 @@ function openGroup(id){
  const g=groups.find(x=>x.id===id);if(!g)return;
  closeDm();closeGroup();group=g;groupSig='';
  const v=document.createElement('div');v.id='dm';v.className='is-group';
- v.innerHTML='<div class="pv-head"><button onclick="closeGroup()">←</button><span class="chat-avatar dm-pic">'+escapeHtml(g.name.charAt(0).toUpperCase())+'</span><span class="dm-name" onclick="groupInfo()">'+escapeHtml(g.name)+'<small>ketuk untuk info grup</small></span></div><div id="dmList"></div><form class="ch-send" onsubmit="sendGroup(event)"><div class="dm-box"><input id="dmText" maxlength="4000" placeholder="Ketik pesan" autocomplete="off"><label>'+IC.clip+'<input type="file" accept="image/*" hidden onchange="groupPhoto(this)"></label></div><button class="send-btn">'+IC.send+'</button></form>';
+ v.innerHTML='<div class="pv-head"><button onclick="closeGroup()">←</button>'+gPic(g)+'<span class="dm-name" onclick="groupInfo()">'+escapeHtml(g.name)+'<small>ketuk untuk info grup</small></span></div><div id="dmList"></div><form class="ch-send" onsubmit="sendGroup(event)"><div class="dm-box"><input id="dmText" maxlength="4000" placeholder="Ketik pesan" autocomplete="off"><label>'+IC.clip+'<input type="file" accept="image/*" hidden onchange="groupPhoto(this)"></label></div><button class="send-btn">'+IC.send+'</button></form>';
  document.body.appendChild(v);loadGroup();
 }
 function closeGroup(){if(group){$('dm')?.remove();group=null}}
@@ -2143,6 +2170,9 @@ async function refreshStories(){
  if(!sb||!me)return;
  const keys=data.contacts.map(c=>c.key);
  if(keys.length)await sb.rpc('sync_contacts',{p_keys:keys});
+ const mine=(await sb.rpc('my_contacts')).data||[];
+ const added=mine.filter(c=>!data.contacts.some(x=>x.key===c.key));
+ if(added.length){data.contacts.push(...added);save()}
  const {data:r,error}=await sb.rpc('story_feed');
  if(error){$('storyList').innerHTML='<p class="st-none">Story belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
  const paths=r.map(x=>x.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
@@ -2199,7 +2229,58 @@ postStory=async function(){
  publishStory(text,image);
 };
 document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',refreshStories));
-setInterval(()=>{if(!document.hidden&&current==='stories')refreshStories()},15000);
+setInterval(()=>{if(!document.hidden&&['stories','contacts'].includes(current))refreshStories()},15000);
+const gPic=g=>'<span class="chat-avatar dm-pic">'+(g.photo_url?'<img src="'+escapeHtml(g.photo_url)+'" alt="">':escapeHtml(g.name.charAt(0).toUpperCase()))+'</span>';
+let gd=null;
+groupInfo=async function(){
+ if(!group)return;
+ const id=group.id;
+ const d=(await sb.rpc('group_detail',{p_group:id})).data?.[0];
+ if(!d){toast('Info grup belum bisa dimuat');return}
+ const people=(await sb.rpc('group_people',{p_group:id})).data||[];
+ const msg=(await sb.from('group_messages').select('image_path').eq('group_id',id).order('created_at',{ascending:false}).limit(100)).data||[];
+ const paths=msg.map(m=>m.image_path).filter(Boolean).slice(0,12),need=paths.filter(x=>!(urlCache[x]?.until>Date.now()));
+ if(need.length)(await sb.storage.from('chat').createSignedUrls(need,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
+ if(group?.id!==id)return;
+ gd={...d,id};const admin=d.admin===me;
+ $('groupPage')?.remove();
+ const v=document.createElement('div');v.id='groupPage';v.className='sheet-page';
+ const row=(i,t,a,c)=>'<button class="pv-row '+(c||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
+ v.innerHTML='<div class="ci-top"><button onclick="$(\'groupPage\').remove()">←</button></div><div class="ci-hero">'+gPic(d)+'<h2>'+escapeHtml(d.name)+'</h2><small>Grup · '+people.length+' anggota</small></div>'
+ +'<div class="ci-card"><p>'+escapeHtml(d.about||'Belum ada deskripsi grup')+'</p><small>Dibuat '+new Date(d.created_at).toLocaleDateString('id-ID')+'</small></div>'
+ +'<div class="ci-card">'+(admin?row('📷','Ganti foto grup<input type="file" id="gFile" accept="image/*" hidden onchange="groupAvatar(this)">',"$('gFile').click()")+row('✎','Ubah nama dan deskripsi','editGroup()'):'')+row('🔕',flags(id).mute?'Bunyikan notifikasi':'Senyapkan notifikasi',"setFlag('"+id+"','mute');groupInfo()")+'</div>'
+ +'<div class="ci-card"><small>Media · '+paths.length+'</small><div class="ci-media">'+(paths.map(x=>urlCache[x]?'<img src="'+escapeHtml(urlCache[x].url)+'" alt="Media">':'').join('')||'<small>Belum ada foto</small>')+'</div></div>'
+ +'<div class="ci-card"><small>'+people.length+' anggota</small>'+(admin?row('＋','Tambah anggota','pickMember()'):'')+people.map(p=>'<div class="gm-row">'+pic(p)+'<span>'+escapeHtml(p.id===me?'Kamu':p.display_name||p.usn)+'</span>'+(p.id===d.admin?'<em>Admin</em>':admin?'<button onclick="kickMember(\''+p.id+'\')">Keluarkan</button>':'')+'</div>').join('')+'</div>'
+ +'<div class="ci-card">'+row('⇥','Keluar dari grup','leaveGroup()','ci-danger')+'</div>';
+ document.body.appendChild(v);
+};
+async function saveGroup(name,about,photo){
+ const {error}=await sb.rpc('update_group',{p_group:gd.id,p_name:name,p_about:about,p_photo:photo});
+ if(error){toast('Gagal: '+error.message);return}
+ closeModal();await refreshGroups();const id=gd.id;openGroup(id);groupInfo();
+}
+function editGroup(){openPanel('Ubah grup','','<input id="gName" maxlength="40" value="'+escapeHtml(gd.name)+'"><textarea id="gAbout" maxlength="200" placeholder="Deskripsi">'+escapeHtml(gd.about)+'</textarea><button class="action-btn primary adm-btn" onclick="saveGroup($(\'gName\').value,$(\'gAbout\').value,gd.photo_url)">Simpan</button>')}
+async function groupAvatar(input){
+ const file=input.files[0];if(!file)return;
+ try{
+  toast('Mengunggah foto...');
+  const img=await createImageBitmap(file),side=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=320;
+  c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),path=me+'/group-'+gd.id+'.jpg',bucket=sb.storage.from('avatars');
+  const up=await bucket.upload(path,blob,{upsert:true,contentType:'image/jpeg'});
+  if(up.error)throw up.error;
+  saveGroup(gd.name,gd.about,bucket.getPublicUrl(path).data.publicUrl+'?v='+Date.now());
+ }catch(error){toast('Gagal: '+error.message)}
+}
+function pickMember(){openPanel('Tambah anggota','Pilih dari kontakmu.',data.contacts.map(c=>'<button class="action-btn adm-btn" onclick="setMember(\''+escapeHtml(c.key)+'\',null)">'+escapeHtml(c.name)+'</button>').join(''))}
+async function setMember(key,user){
+ const {error}=await sb.rpc('group_set_member',{p_group:gd.id,p_key:key,p_user:user});
+ if(error){toast('Gagal: '+error.message);return}
+ closeModal();toast('Anggota diperbarui');groupInfo();
+}
+function kickMember(id){if(confirm('Keluarkan anggota ini?'))setMember(null,id)}
+const plainLeave=leaveGroup;
+leaveGroup=async function(){await plainLeave();if(!group)$('groupPage')?.remove()};
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2207,7 +2288,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260003;
+const NEXORA_BUILD=202612260005;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
