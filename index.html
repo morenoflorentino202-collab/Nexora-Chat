@@ -591,6 +591,19 @@ button:active{filter:brightness(1.15)}
 .gm-row button{background:none;border:0;color:#fb7185;font-size:12px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>
+#mediaDraft,#fullView{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;justify-content:center;color:#fff}
+#mediaDraft>img,#mediaDraft>video,#fullView>img,#fullView>video{flex:1;min-height:0;width:100%;object-fit:contain}
+#fullView .action-btn{margin:12px;flex-shrink:0}
+#fullView .st-x{z-index:2}
+#mediaDraft .compose-input{flex:1;background:#222;color:#fff}
+#onceBtn{width:42px;height:42px;flex-shrink:0;border-radius:50%;border:2px dashed #fff;background:none;color:#fff;font-weight:800}
+#onceBtn.on{border-style:solid;background:#7c5ce0;border-color:#7c5ce0}
+.once{display:block;border:0;background:#0003;border-radius:12px;padding:11px 14px;margin-bottom:4px}
+.sending{position:relative;align-self:flex-end;margin:0 12px 6px;width:120px;flex-shrink:0;border-radius:14px;overflow:hidden;background:#453a78;color:#fff;text-align:center;font-size:11px}
+.sending img,.sending video{width:100%;height:100px;object-fit:cover;display:block;opacity:.6}
+.sending span{display:block;padding:4px}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -794,7 +807,7 @@ button:active{filter:brightness(1.15)}
 <div id="profileView">
  <div class="pv-head"><button onclick="closeProfile()" aria-label="Kembali">←</button>Profil</div>
  <div class="pv-body">
-  <div class="pv-photo"><div class="photo-preview" id="photoPreview"></div><label>'+IC.cam+'<input type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></label></div>
+  <div class="pv-photo"><div class="photo-preview" id="photoPreview"></div><label>'+IC.cam+'<input type="file" accept="image/*,video/*" hidden onchange="uploadPhoto(this)"></label></div>
   <button class="pv-row" onclick="editField('display_name')"><span>👤</span><div>Display Name<small id="pvName"></small></div></button>
   <div class="pv-row"><span>@</span><div>Username<small id="pvUser"></small></div></div>
   <button class="pv-row" onclick="editField('bio')"><span>ⓘ</span><div>Bio<small id="pvBio"></small></div></button>
@@ -1923,7 +1936,7 @@ const act=(t,f)=>'<button class="action-btn adm-btn" onclick="'+f+'">'+t+'</butt
 function showDm(p){
  closeDm();peer=p;msgs=[];
  const v=document.createElement('div');v.id='dm';
- v.innerHTML='<div class="pv-head"><button onclick="closeDm()">←</button>'+pic(p)+'<span class="dm-name" onclick="contactInfo()">'+escapeHtml(p.display_name||p.usn)+'<small id="dmSeen"></small></span><button onclick="startCall(true)" aria-label="Video call">'+IC.video+'</button><button onclick="startCall(false)" aria-label="Telepon">'+IC.phone+'</button><button onclick="chatMenu()" aria-label="Menu">'+IC.more+'</button></div><button id="dmPin" hidden></button><div id="dmList"></div><div id="dmReply"></div><div id="dmEmoji" hidden>'+EMOJI.map(e=>'<button onclick="$(\'dmText\').value+=\''+e+'\';dmTyping()">'+e+'</button>').join('')+'</div><form class="ch-send" onsubmit="sendDm(event)"><div class="dm-box"><button type="button" onclick="$(\'dmEmoji\').hidden=!$(\'dmEmoji\').hidden">'+IC.smile+'</button><input id="dmText" maxlength="4000" placeholder="Ketik pesan" autocomplete="off" oninput="dmTyping()"><label>'+IC.clip+'<input type="file" accept="image/*" hidden onchange="sendPhoto(this)"></label><label>📷<input type="file" accept="image/*" capture="environment" hidden onchange="sendPhoto(this)"></label></div><button type="button" class="send-btn" id="dmMic" onclick="recordVoice()">'+IC.mic+'</button><button class="send-btn" id="dmGo" hidden>'+IC.send+'</button></form>';
+ v.innerHTML='<div class="pv-head"><button onclick="closeDm()">←</button>'+pic(p)+'<span class="dm-name" onclick="contactInfo()">'+escapeHtml(p.display_name||p.usn)+'<small id="dmSeen"></small></span><button onclick="startCall(true)" aria-label="Video call">'+IC.video+'</button><button onclick="startCall(false)" aria-label="Telepon">'+IC.phone+'</button><button onclick="chatMenu()" aria-label="Menu">'+IC.more+'</button></div><button id="dmPin" hidden></button><div id="dmList"></div><div id="dmReply"></div><div id="dmEmoji" hidden>'+EMOJI.map(e=>'<button onclick="$(\'dmText\').value+=\''+e+'\';dmTyping()">'+e+'</button>').join('')+'</div><form class="ch-send" onsubmit="sendDm(event)"><div class="dm-box"><button type="button" onclick="$(\'dmEmoji\').hidden=!$(\'dmEmoji\').hidden">'+IC.smile+'</button><input id="dmText" maxlength="4000" placeholder="Ketik pesan" autocomplete="off" oninput="dmTyping()"><label>'+IC.clip+'<input type="file" accept="image/*,video/*" hidden onchange="sendPhoto(this)"></label><label>📷<input type="file" accept="image/*" capture="environment" hidden onchange="sendPhoto(this)"></label></div><button type="button" class="send-btn" id="dmMic" onclick="recordVoice()">'+IC.mic+'</button><button class="send-btn" id="dmGo" hidden>'+IC.send+'</button></form>';
  document.body.appendChild(v);
  $('dmList').style.backgroundImage=WALLS[prefs.wall]||'';
  loadMsgs();checkSeen();
@@ -1963,7 +1976,7 @@ async function loadMsgs(){
  if(r.some(m=>m.recipient===me&&!m.read_at)&&!document.hidden&&!$('updateScreen')){await sb.rpc('mark_read',{p_peer:id});refreshDms()}
  if(sig===msgs.sig||peer?.id!==id)return;
  const list=r.slice().reverse();
- const paths=list.map(m=>m.image_path||m.audio_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
+ const paths=list.filter(m=>!m.view_once).map(m=>m.image_path||m.audio_path||m.video_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
  if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
  if(peer?.id!==id)return;
  msgs=list;msgs.sig=sig;
@@ -1971,9 +1984,9 @@ async function loadMsgs(){
  const atBottom=first||box.scrollHeight-box.scrollTop-box.clientHeight<90;
  const newest=box.dataset.last!==list[list.length-1]?.id;
  const rows=list.map((m,i)=>{
-  const urls={};for(const x of [m.image_path,m.audio_path])if(x)urls[x]=urlCache[x]?.url;
+  const urls={};for(const x of [m.image_path,m.audio_path,m.video_path])if(x&&!m.view_once)urls[x]=urlCache[x]?.url;
   const mine=m.sender===me,q=list.find(x=>x.id===m.reply_to),re=Object.values(m.reactions||{});
-  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote">'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
+  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote">'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+mediaHtml(m,mine,urls)+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
  });
  paintRows(box,list,rows);
  box.dataset.last=list[list.length-1]?.id||'';
@@ -2281,6 +2294,88 @@ async function setMember(key,user){
 function kickMember(id){if(confirm('Keluarkan anggota ini?'))setMember(null,id)}
 const plainLeave=leaveGroup;
 leaveGroup=async function(){await plainLeave();if(!group)$('groupPage')?.remove()};
+let pending=null;
+sendPhoto=function(input){
+ const file=input.files[0];input.value='';if(!file||!peer)return;
+ const video=file.type.startsWith('video/');
+ if(!video&&!file.type.startsWith('image/')){toast('Pilih foto atau video');return}
+ if(video&&file.size>52428800){toast('Video maksimal 50 MB');return}
+ pending={file,video,to:peer.id,url:URL.createObjectURL(file),once:false};
+ const v=document.createElement('div');v.id='mediaDraft';
+ v.innerHTML='<button class="st-x" onclick="cancelMedia()">✕</button>'+(video?'<video controls playsinline src="'+pending.url+'"></video>':'<img alt="Pratinjau" src="'+pending.url+'">')+'<div class="ch-send"><input class="compose-input" id="mediaCaption" maxlength="1000" placeholder="Tambahkan tulisan..."><button id="onceBtn" aria-label="Sekali lihat" onclick="pending.once=!pending.once;this.classList.toggle(\'on\',pending.once);toast(pending.once?\'Hanya bisa dilihat 1x\':\'1x lihat dimatikan\')">1</button><button class="send-btn" onclick="sendMedia()">'+IC.send+'</button></div>';
+ document.body.appendChild(v);
+};
+function cancelMedia(){$('mediaDraft')?.remove();if(pending)URL.revokeObjectURL(pending.url);pending=null}
+async function sendMedia(){
+ const p=pending,body=$('mediaCaption').value.trim();if(!p)return;
+ pending=null;$('mediaDraft').remove();
+ // langsung tampil di chat selagi diunggah
+ const temp=document.createElement('div');temp.className='sending';
+ temp.innerHTML=(p.video?'<video muted src="'+p.url+'"></video>':'<img alt="" src="'+p.url+'">')+'<span>Mengirim…</span>';
+ if(peer?.id===p.to){$('dmReply').before(temp)}
+ try{
+  let blob=p.file,type=p.file.type,ext=(p.file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!p.video){
+   const img=await createImageBitmap(p.file),k=Math.min(1,1280/Math.max(img.width,img.height));
+   const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));type='image/jpeg';ext='jpg';
+  }
+  const path=me+'/'+p.to+'/'+(p.once?'once/':'')+crypto.randomUUID()+'.'+ext;
+  const {error}=await sb.storage.from('chat').upload(path,blob,{contentType:type});
+  if(error)throw error;
+  await postMsg(p.to,{body,view_once:p.once,[p.video?'video_path':'image_path']:path});
+ }catch(e){toast('Gagal mengirim: '+e.message)}
+ temp.remove();URL.revokeObjectURL(p.url);
+}
+function mediaHtml(m,mine,urls){
+ if(m.deleted)return '';
+ if(m.view_once){
+  const t=m.video_path?'Video':'Foto';
+  return '<button class="once" '+(!mine&&!m.opened_at?'onclick="event.stopPropagation();openOnce(\''+m.id+'\')"':'')+'>① '+(m.opened_at?t+' sudah dibuka':t+' sekali lihat')+'</button>';
+ }
+ if(urls[m.video_path])return '<video class="dm-img" controls playsinline preload="metadata" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.video_path])+'"></video>';
+ return '';
+}
+function fullView(url,video,path){
+ $('fullView')?.remove();
+ const v=document.createElement('div');v.id='fullView';
+ v.innerHTML='<button class="st-x" onclick="$(\'fullView\').remove()">✕</button>'+(video?'<video controls autoplay playsinline controlslist="nodownload" src="'+escapeHtml(url)+'"></video>':'<img alt="Foto" src="'+escapeHtml(url)+'">')+(path?'<button class="action-btn primary" onclick="saveMedia(\''+escapeHtml(path)+'\')">⬇ Simpan ke galeri</button>':'');
+ v.oncontextmenu=e=>e.preventDefault();
+ document.body.appendChild(v);
+}
+async function openOnce(id){
+ const m=msgs.find(x=>x.id===id);if(!m||!confirm('Hanya bisa dibuka 1x. Buka sekarang?'))return;
+ const {data:ok,error}=await sb.rpc('open_once',{p_id:id});
+ if(error||!ok){toast(error?'Gagal: '+error.message:'Sudah dibuka');return}
+ const path=m.image_path||m.video_path,r=await sb.storage.from('chat').createSignedUrl(path,60);
+ if(r.error){toast('Gagal: '+r.error.message);return}
+ fullView(r.data.signedUrl,!!m.video_path,null);syncDm();
+}
+async function saveMedia(path){
+ try{
+  toast('Menyiapkan file...');
+  const {data:blob,error}=await sb.storage.from('chat').download(path);
+  if(error)throw error;
+  const name='nexora-'+Date.now()+'.'+path.split('.').pop(),file=new File([blob],name,{type:blob.type});
+  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Cek folder Download / Galeri');
+ }catch(e){if(e.name!=='AbortError')toast('Gagal menyimpan: '+e.message)}
+}
+const plainMsgMenu=msgMenu;
+msgMenu=function(id){
+ const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
+ plainMsgMenu(id);
+ const path=m.image_path||m.video_path;
+ if(m.view_once)$('modalFields').querySelector('[onclick^="forwardMsg"]')?.remove();
+ else if(path)$('modalFields').insertAdjacentHTML('beforeend',act('⬇ Simpan ke galeri',"saveMedia('"+escapeHtml(path)+"')"));
+};
+$('app').ownerDocument.addEventListener('click',e=>{
+ const img=e.target.closest('#dmList .dm-img');if(!img||img.tagName!=='IMG')return;
+ const id=img.closest('[data-id]')?.dataset.id,m=msgs.find(x=>x.id===id);if(!m)return;
+ e.stopPropagation();fullView(img.src,false,m.image_path);
+},true);
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2288,7 +2383,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260005;
+const NEXORA_BUILD=202612260006;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
