@@ -626,6 +626,33 @@ button:active{filter:brightness(1.15)}
 .ch-note{text-align:center;max-width:85%;line-height:1.5}
 </style>
 <style>.modal-overlay{z-index:1100}.forgot{display:block;margin:14px auto 0;background:none;border:0;color:#a78bfa;font-size:12px}.adm-rep{margin-bottom:10px}</style>
+<style>
+/* ukuran tampilan media di chat (file asli tidak diubah) */
+#dmList img.dm-img{width:230px;max-width:100%;min-width:0;min-height:0;height:260px;object-fit:cover;border-radius:14px;cursor:pointer}
+.vtile{position:relative;display:block;width:230px;max-width:100%;height:260px;padding:0;border:0;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,#2a2350,#15132a);margin-bottom:4px}
+.vtile video{width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
+.vtile span,#nxBig{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:21px;display:grid;place-items:center;color:#fff;border:0;background:linear-gradient(135deg,#8b5cf6,#ec4899);box-shadow:0 6px 20px #0007}
+.vtile em{position:absolute;left:9px;bottom:8px;font-style:normal;font-size:11px;background:#0009;color:#fff;padding:3px 8px;border-radius:9px}
+#fullView{justify-content:flex-start;background:#0b0a16}
+#fullView>img,#fullView>video{flex:1;min-height:0;width:100%;object-fit:contain}
+#fullView>.fill{object-fit:cover!important}
+.nx-top{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;gap:12px;padding:12px;background:linear-gradient(#000a,transparent)}
+.nx-top strong{flex:1}
+.nx-top button,.nx-bar button{width:42px;height:42px;flex-shrink:0;border:0;border-radius:15px;display:grid;place-items:center;color:#fff;background:#8b5cf655}
+#nxBig{width:74px;height:74px;border-radius:27px}
+#nxBig[hidden],#nxMenu[hidden]{display:none}
+#nxMenu{position:absolute;top:62px;right:12px;z-index:4;min-width:215px;max-height:70%;overflow:auto;display:flex;flex-direction:column;background:#1d1b33;border:1px solid #a78bfa55;border-radius:18px;padding:6px;box-shadow:0 14px 40px #000a}
+#nxMenu button{background:none;border:0;color:#fff;text-align:left;padding:13px 14px;border-radius:12px;font-size:14px}
+.nx-bar{flex-shrink:0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:#15132a;border-radius:24px 24px 0 0}
+.nx-bar>div{display:flex;align-items:center;gap:10px;margin-top:10px}
+#nxTime{flex:1;font-size:12px}
+#nxSeek{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:linear-gradient(90deg,#a78bfa var(--p,0%),#ffffff2b var(--p,0%))}
+#nxSeek::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:6px;transform:rotate(45deg);background:#ec4899;border:2px solid #fff}
+</style>
+<style>
+.vtile>img{width:100%;height:100%;object-fit:cover}
+.vtile span.vdl{width:auto;min-width:96px;height:44px;padding:0 16px;border-radius:24px;display:flex;align-items:center;justify-content:center;background:#000b;font-size:13px;font-weight:700}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -1998,8 +2025,8 @@ async function loadMsgs(){
  if(r.some(m=>m.recipient===me&&!m.read_at)&&!document.hidden&&!$('updateScreen')){await sb.rpc('mark_read',{p_peer:id});refreshDms()}
  if(sig===msgs.sig||peer?.id!==id)return;
  const list=r.slice().reverse();
- const paths=list.filter(m=>!m.view_once).map(m=>m.image_path||m.audio_path||m.video_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
- if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
+ const paths=list.filter(m=>!m.view_once).flatMap(m=>[m.image_path||m.audio_path||m.video_path,m.video_path&&m.video_path+'.jpg']).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
+ if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{urlCache[x.path]={url:x.signedUrl||'',until:Date.now()+(x.signedUrl?3000000:300000)}});
  if(peer?.id!==id)return;
  msgs=list;msgs.sig=sig;
  const box=$('dmList'),first=!box.querySelector('[data-id]');
@@ -2515,6 +2542,145 @@ async function admReports(){
 }
 async function dismissReport(id){await sb.rpc('report_dismiss',{p_channel:id});admReports()}
 async function removeReported(id){await removeChannel(id);admReports()}
+const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const clock=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
+const PIC={play:line('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),pause:line('<path d="M8 5v14M16 5v14" stroke-width="3.500"/>'),
+sound:line('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>'),muted:line('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>'),
+fit:line('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>'),back:line('<path d="M15 5l-7 7 7 7"/>')};
+const plainMedia=mediaHtml;
+mediaHtml=function(m,mine,urls){
+ if(!m.deleted&&!m.view_once&&urls[m.video_path])return '<button class="vtile" onclick="event.stopPropagation();playMsg(\''+m.id+'\')"><video muted playsinline preload="metadata" poster="" onloadeddata="this.style.opacity=1;this.parentNode.querySelector(\'em\').textContent=clock(this.duration);dmStick()" src="'+escapeHtml(urls[m.video_path])+'#t=0.1"></video><span>'+PIC.play+'</span><em>Video</em></button>';
+ return plainMedia(m,mine,urls);
+};
+function playMsg(id){const m=msgs.find(x=>x.id===id),u=urlCache[m?.video_path]?.url;if(u)fullView(u,true,m.video_path)}
+fullView=function(url,video,path){
+ $('fullView')?.remove();
+ const v=document.createElement('div');v.id='fullView';
+ v.innerHTML='<div class="nx-top"><button id="nxBack" aria-label="Kembali">'+PIC.back+'</button><strong>Nexora</strong><button id="nxMore" aria-label="Menu">'+IC.more+'</button></div><div id="nxMenu" hidden></div>'
+ +(video?'<video playsinline poster="'+BLANK+'" src="'+escapeHtml(url)+'"></video><button id="nxBig" aria-label="Putar">'+PIC.play+'</button><div class="nx-bar"><input id="nxSeek" type="range" min="0" max="1000" value="0" aria-label="Posisi video"><div><button id="nxPlay">'+PIC.play+'</button><span id="nxTime">0:00</span><b id="nxRate">1×</b><button id="nxMute">'+PIC.sound+'</button><button id="nxFit">'+PIC.fit+'</button></div></div>':'<img alt="Foto" src="'+escapeHtml(url)+'">');
+ document.body.appendChild(v);
+ const media=v.querySelector(video?'video':'img'),menu=$('nxMenu');
+ let turn=0;
+ $('nxBack').onclick=()=>v.remove();
+ v.oncontextmenu=e=>e.preventDefault();
+ const fill=()=>media.classList.toggle('fill');
+ const item=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{menu.hidden=true;fn()};menu.appendChild(b)};
+ const rate=r=>{media.playbackRate=r;$('nxRate').textContent=r+'×'};
+ const main=()=>{
+  menu.textContent='';
+  if(path)item('⬇ Download',()=>saveMedia(path));
+  if(video){
+   item('⏩ Kecepatan video',()=>{menu.textContent='';menu.hidden=false;[.5,.75,1,1.25,1.5,2].forEach(r=>item((media.playbackRate===r?'✓ ':'')+r+'×',()=>rate(r)))});
+   item(media.loop?'✓ Putar berulang':'↻ Putar berulang',()=>{media.loop=!media.loop});
+   item('⏪ Mundur 10 detik',()=>{media.currentTime-=10});
+   item('⏩ Maju 10 detik',()=>{media.currentTime+=10});
+  }else item('⟳ Putar foto',()=>{turn+=90;media.style.transform='rotate('+turn+'deg)'+(turn%180?' scale(.6)':'')});
+  item('⛶ Pas / penuhi layar',fill);
+ };
+ $('nxMore').onclick=()=>{const open=menu.hidden;main();menu.hidden=!open};
+ if(!video){media.onclick=()=>{menu.hidden=true};return}
+ const toggle=()=>{menu.hidden=true;media.paused?media.play().catch(()=>toast('Video tidak bisa diputar')):media.pause()};
+ const state=()=>{$('nxPlay').innerHTML=media.paused?PIC.play:PIC.pause;$('nxBig').hidden=!media.paused};
+ $('nxPlay').onclick=$('nxBig').onclick=media.onclick=toggle;
+ media.onplay=media.onpause=state;
+ media.ontimeupdate=media.onloadedmetadata=()=>{const p=media.currentTime/(media.duration||1);$('nxSeek').value=p*1000;$('nxSeek').style.setProperty('--p',p*100+'%');$('nxTime').textContent=clock(media.currentTime)+' / '+clock(media.duration)};
+ media.onerror=()=>toast('Format video ini tidak didukung');
+ $('nxSeek').oninput=e=>{if(media.duration)media.currentTime=e.target.value/1000*media.duration};
+ $('nxMute').onclick=()=>{media.muted=!media.muted;$('nxMute').innerHTML=media.muted?PIC.muted:PIC.sound};
+ $('nxFit').onclick=fill;
+ media.play().catch(state);
+};
+saveMedia=async function(path){
+ try{
+  toast('Mengunduh...');
+  const {data:blob,error}=await sb.storage.from('chat').download(path);
+  if(error)throw error;
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nexora-'+Date.now()+'.'+path.split('.').pop();
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('Cek folder Download');
+ }catch(e){toast('Gagal mengunduh: '+e.message)}
+};
+const dlList=()=>{try{return JSON.parse(localStorage.getItem('nx_dl'))||[]}catch(e){return []}};
+const progress={},memory={};
+const cacheKey=p=>location.origin+'/nx-media/'+p;
+function makeCover(url){
+ return new Promise(done=>{
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+  const finish=x=>{clearTimeout(timer);v.removeAttribute('src');done(x)},timer=setTimeout(()=>finish(null),8000);
+  v.onloadeddata=()=>{v.currentTime=Math.min(.5,(v.duration||1)/2)};
+  v.onseeked=()=>{
+   const k=Math.min(1,480/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+   c.width=v.videoWidth*k;c.height=v.videoHeight*k;
+   if(!c.width){finish(null);return}
+   c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+   c.toBlob(finish,'image/jpeg',.72);
+  };
+  v.onerror=()=>finish(null);v.src=url;v.load();
+ });
+}
+const plainSend=sendPhoto;
+sendPhoto=function(input){
+ plainSend(input);
+ if(!pending?.video)return;
+ const p=pending;
+ p.cover=makeCover(p.url).then(b=>{if(b){p.coverUrl=URL.createObjectURL(b);const v=document.querySelector('#mediaDraft>video');if(v&&pending===p)v.poster=p.coverUrl}return b});
+};
+const photoSend=sendMedia;
+sendMedia=async function(){
+ const p=pending;if(!p?.video){photoSend();return}
+ const body=$('mediaCaption').value.trim();pending=null;$('mediaDraft').remove();
+ const temp=document.createElement('div');temp.className='sending';
+ temp.innerHTML=(p.coverUrl?'<img alt="" src="'+p.coverUrl+'">':'<video muted src="'+p.url+'"></video>')+'<span>Mengirim video…</span>';
+ if(peer?.id===p.to)$('dmReply').before(temp);
+ try{
+  const ext=(p.file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=me+'/'+p.to+'/'+(p.once?'once/':'')+crypto.randomUUID()+'.'+ext;
+  const {error}=await sb.storage.from('chat').upload(path,p.file,{contentType:p.file.type});
+  if(error)throw error;
+  const cover=await p.cover;
+  if(cover&&!p.once)await sb.storage.from('chat').upload(path+'.jpg',cover,{contentType:'image/jpeg'});
+  await postMsg(p.to,{body,view_once:p.once,video_path:path});
+ }catch(e){toast('Gagal mengirim: '+e.message)}
+ temp.remove();URL.revokeObjectURL(p.url);
+};
+const olderMedia=mediaHtml;
+mediaHtml=function(m,mine,urls){
+ if(m.deleted||m.view_once||!m.video_path)return olderMedia(m,mine,urls);
+ const cover=urlCache[m.video_path+'.jpg']?.url,ready=mine||dlList().includes(m.video_path),pct=progress[m.video_path];
+ return '<button class="vtile" onclick="event.stopPropagation();'+(ready?'playMsg':'getVideo')+'(\''+m.id+'\')">'+(cover?'<img alt="Sampul video" onload="dmStick()" src="'+escapeHtml(cover)+'">':'')+(ready?'<span>'+PIC.play+'</span>':'<span class="vdl">'+(pct!==undefined?pct:'⬇ Unduh')+'</span>')+'<em>🎥 Video</em></button>';
+};
+function repaint(){if(peer){msgs.sig='';loadMsgs()}}
+async function getVideo(id){
+ const m=msgs.find(x=>x.id===id),path=m?.video_path;if(!path||progress[path]!==undefined)return;
+ const label=()=>document.querySelector('#m'+id+' .vdl');
+ progress[path]='0%';if(label())label().textContent='0%';
+ try{
+  const {data:sign,error}=await sb.storage.from('chat').createSignedUrl(path,600);
+  if(error)throw error;
+  const res=await fetch(sign.signedUrl);if(!res.ok)throw new Error('server '+res.status);
+  const total=Number(res.headers.get('content-length')),reader=res.body.getReader(),parts=[];let got=0;
+  for(;;){
+   const {done,value}=await reader.read();if(done)break;
+   parts.push(value);got+=value.length;
+   progress[path]=total?Math.round(got/total*100)+'%':(got/1048576).toFixed(1)+' MB';
+   if(label())label().textContent=progress[path];
+  }
+  const blob=new Blob(parts,{type:res.headers.get('content-type')||'video/mp4'});
+  memory[path]=blob;
+  try{await(await caches.open('nx-media')).put(cacheKey(path),new Response(blob));
+   localStorage.setItem('nx_dl',JSON.stringify([...dlList(),path].slice(-200)))}catch(e){}
+  if(!dlList().includes(path))try{localStorage.setItem('nx_dl',JSON.stringify([...dlList(),path]))}catch(e){}
+ }catch(e){toast('Gagal mengunduh: '+e.message)}
+ delete progress[path];repaint();
+}
+playMsg=async function(id){
+ const m=msgs.find(x=>x.id===id),path=m?.video_path;if(!path)return;
+ let blob=memory[path];
+ if(!blob)try{blob=await(await(await caches.open('nx-media')).match(cacheKey(path)))?.blob()}catch(e){}
+ const url=blob?URL.createObjectURL(blob):urlCache[path]?.url;
+ if(url)fullView(url,true,path);
+};
+const plainLogout=logoutNexora;
+logoutNexora=async function(){try{await caches.delete('nx-media');localStorage.removeItem('nx_dl')}catch(e){}plainLogout()};
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2522,7 +2688,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260008;
+const NEXORA_BUILD=202612260010;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
