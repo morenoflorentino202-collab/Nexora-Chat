@@ -1757,6 +1757,15 @@ startContactChat=async function(key){
  showDm(r[0]);
 };
 function openDm(id){const d=dms.find(x=>x.id===id);if(d)showDm(d)}
+function dayChip(list,i){
+ const d=new Date(list[i].created_at).toDateString();
+ if(i&&new Date(list[i-1].created_at).toDateString()===d)return '';
+ const label=d===new Date().toDateString()?'Hari ini':new Date(list[i].created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+ return '<div class="day-chip">'+label+'</div>';
+}
+function replyMsg(id){reply=msgs.find(x=>x.id===id);closeModal();$('dmReply').innerHTML='<div class="dm-quote">'+escapeHtml(reply.body||'Media')+' <button onclick="reply=null;$(\'dmReply\').innerHTML=\'\'">✕</button></div>';$('dmText').focus()}
+function copyMsg(id){navigator.clipboard?.writeText(msgs.find(x=>x.id===id).body).then(()=>toast('Disalin'));closeModal()}
+function deleteMsg(id){if(confirm('Hapus untuk semua?'))msgRpc('delete_message',{p_id:id})}
 async function postMsg(to,fields){
  const {error}=await sb.from('messages').insert({recipient:to,reply_to:reply?.id||null,...fields});
  if(error){toast('Gagal: '+error.message);return false}
