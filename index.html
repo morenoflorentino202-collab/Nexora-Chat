@@ -1238,7 +1238,7 @@ function startContactChat(key){
 }
 
 function liveStories(){return data.stories.filter(x=>Date.now()-x.time<86400000)}
-function storyTime(x){return new Date(x.time).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}
+function storyTime(x){return new Date(x.time).toLocaleTimeString((prefs.lang==='id'?'id-ID':'en-GB'),{hour:'2-digit',minute:'2-digit'})}
 function storyBg(x){
  if(/^data:image\/jpeg;base64,[\w+\/=]+$/.test(x.image||''))return "background-image:url('"+x.image+"')";
  const c=colors[Math.floor(x.time/1000)%colors.length];
@@ -1839,7 +1839,7 @@ function openChannelFromLink(){
 window.addEventListener('hashchange',openChannelFromLink);
 document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',loadChannels));
 let dms=[],me=null,peer=null,msgs=[],reply=null,live=false;
-const hm=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+const hm=t=>new Date(t).toLocaleTimeString((prefs.lang==='id'?'id-ID':'en-GB'),{hour:'2-digit',minute:'2-digit'});
 const pic=p=>'<span class="chat-avatar dm-pic">'+(p.avatar_url?'<img src="'+escapeHtml(p.avatar_url)+'" alt="">':escapeHtml((p.display_name||p.usn).charAt(0).toUpperCase()))+'</span>';
 renderChats=function(){
  const q=($(window.innerWidth<=650?'mobileSearch':'searchChats').value||'').toLowerCase();
@@ -1874,7 +1874,7 @@ function openDm(id){const d=dms.find(x=>x.id===id);if(d)showDm(d)}
 function dayChip(list,i){
  const d=new Date(list[i].created_at).toDateString();
  if(i&&new Date(list[i-1].created_at).toDateString()===d)return '';
- const label=d===new Date().toDateString()?'Hari ini':new Date(list[i].created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+ const label=d===new Date().toDateString()?'Hari ini':new Date(list[i].created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'),{day:'numeric',month:'long',year:'numeric'});
  return '<div class="day-chip">'+label+'</div>';
 }
 function replyMsg(id){reply=msgs.find(x=>x.id===id);closeModal();$('dmReply').innerHTML='<div class="dm-quote">'+escapeHtml(reply.body||'Media')+' <button onclick="reply=null;$(\'dmReply\').innerHTML=\'\'">✕</button></div>';$('dmText').focus()}
@@ -1919,7 +1919,7 @@ async function channelInfo(id){
  const mine=c.owner_id===uid;
  const row=(i,t,f,cls)=>'<button class="pv-row '+(cls||'')+'" onclick="'+f+'"><span>'+i+'</span><div>'+t+'</div></button>';
  const v=document.createElement('div');v.id='chInfo';
- v.innerHTML='<div class="pv-head"><button onclick="closeInfo()">←</button>Info Saluran</div><div class="pv-body ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran publik · '+Number(count)+' pengikut</small><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat pada '+new Date(c.created_at).toLocaleDateString('id-ID')+'</small>'
+ v.innerHTML='<div class="pv-head"><button onclick="closeInfo()">←</button>Info Saluran</div><div class="pv-body ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran publik · '+Number(count)+' pengikut</small><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat pada '+new Date(c.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small>'
  +(mine?row('📷','Ganti foto saluran<input type="file" id="chFile" accept="image/*" hidden onchange="channelPhoto(this)">',"$('chFile').click()")+row('✎','Ubah nama dan deskripsi','editChannel()'):row(followed?'✓':'＋',followed?'Berhenti mengikuti':'Ikuti saluran','followChannel('+followed+')'))
  +row('🔗','Bagikan tautan saluran',"shareChannel('"+c.id+"')")+row('🔍','Cari di saluran','findPost()')
  +(mine||isStaff()?row('🗑','Hapus saluran',"deleteFromInfo()",'ci-danger'):'')+'</div>';
@@ -2316,7 +2316,7 @@ groupInfo=async function(){
  const v=document.createElement('div');v.id='groupPage';v.className='sheet-page';
  const row=(i,t,a,c)=>'<button class="pv-row '+(c||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
  v.innerHTML='<div class="ci-top"><button onclick="$(\'groupPage\').remove()">←</button></div><div class="ci-hero">'+gPic(d)+'<h2>'+escapeHtml(d.name)+'</h2><small>Grup · '+people.length+' anggota</small></div>'
- +'<div class="ci-card"><p>'+escapeHtml(d.about||'Belum ada deskripsi grup')+'</p><small>Dibuat '+new Date(d.created_at).toLocaleDateString('id-ID')+'</small></div>'
+ +'<div class="ci-card"><p>'+escapeHtml(d.about||'Belum ada deskripsi grup')+'</p><small>Dibuat '+new Date(d.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small></div>'
  +'<div class="ci-card">'+(admin?row('📷','Ganti foto grup<input type="file" id="gFile" accept="image/*" hidden onchange="groupAvatar(this)">',"$('gFile').click()")+row('✎','Ubah nama dan deskripsi','editGroup()'):'')+row('🔕',flags(id).mute?'Bunyikan notifikasi':'Senyapkan notifikasi',"setFlag('"+id+"','mute');groupInfo()")+'</div>'
  +'<div class="ci-card"><small>Media · '+paths.length+'</small><div class="ci-media">'+(paths.map(x=>urlCache[x]?'<img src="'+escapeHtml(urlCache[x].url)+'" alt="Media">':'').join('')||'<small>Belum ada foto</small>')+'</div></div>'
  +'<div class="ci-card"><small>'+people.length+' anggota</small>'+(admin?row('＋','Tambah anggota','pickMember()'):'')+people.map(p=>'<div class="gm-row">'+pic(p)+'<span>'+escapeHtml(p.id===me?'Kamu':p.display_name||p.usn)+'</span>'+(p.id===d.admin?'<em>Admin</em>':admin?'<button onclick="kickMember(\''+p.id+'\')">Keluarkan</button>':'')+'</div>').join('')+'</div>'
@@ -2457,7 +2457,7 @@ channelInfo=async function(id){
  const btn=(i,t,a)=>'<button onclick="'+a+'">'+i+'<small>'+t+'</small></button>';
  const row=(i,t,a,k)=>'<button class="pv-row '+(k||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
  v.innerHTML='<div class="ci-top"><button onclick="closeInfo()">←</button></div><div class="ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran · '+Number(n)+' pengikut</small><div class="ci-actions">'+btn('↗','Bagikan',"shareChannel('"+id+"')")+btn(IC.search,'Cari','findPost()')+(mine?btn('✎','Ubah','editChannel()'):btn(followed?'✓':'＋',followed?'Diikuti':'Ikuti','followChannel('+followed+')'))+'</div></div>'
- +'<div class="ci-card"><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat '+new Date(c.created_at).toLocaleDateString('id-ID')+'</small></div>'
+ +'<div class="ci-card"><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat '+new Date(c.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small></div>'
  +(mine?'<div class="ci-card">'+row('📷','Ganti foto saluran<input type="file" id="chFile" accept="image/*" hidden onchange="channelPhoto(this)">',"$('chFile').click()")+'</div>':'')
  +'<div class="ci-card"><small>'+Number(n)+' pengikut</small>'+row('🔗','Tautan saluran',"shareChannel('"+id+"')")+(mine?'<div class="gm-row"><span class="chat-avatar dm-pic">'+avatarHtml()+'</span><span>Kamu</span><em>Pemilik</em></div>':'')+people.map(p=>'<div class="gm-row">'+pic(p)+'<span>'+escapeHtml(p.display_name||p.usn)+'</span></div>').join('')+'<p><small>Hanya pengikut di kontakmu yang tampil.</small></p></div>'
  +'<div class="ci-card">'+(mine||isStaff()?row('🗑','Hapus saluran','deleteFromInfo()','ci-danger'):'')+(mine?'':row('👎','Laporkan saluran',"reportChannel('"+id+"')",'ci-danger'))+'</div>';
@@ -2489,7 +2489,7 @@ groupInfo=async function(){
 };
 async function exportGroup(){
  const {data:r}=await sb.from('group_messages').select('body,created_at').eq('group_id',gd.id).order('created_at').limit(1000);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([(r||[]).map(m=>new Date(m.created_at).toLocaleString('id-ID')+' '+m.body).join('\n')],{type:'text/plain'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([(r||[]).map(m=>new Date(m.created_at).toLocaleString((prefs.lang==='id'?'id-ID':'en-GB'))+' '+m.body).join('\n')],{type:'text/plain'}));
  a.download='obrolan-grup.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function clearGroup(){
@@ -2693,12 +2693,38 @@ async function loadStats(){
  if(!sb||!me||document.hidden)return;
  const {data:r,error}=await sb.rpc('app_stats');
  if(error||!r?.[0])return;
- $('stActive').textContent=Number(r[0].aktif).toLocaleString('id-ID');
- $('stTotal').textContent=Number(r[0].total).toLocaleString('id-ID');
+ $('stActive').textContent=Number(r[0].aktif).toLocaleString((prefs.lang==='id'?'id-ID':'en-GB'));
+ $('stTotal').textContent=Number(r[0].total).toLocaleString((prefs.lang==='id'?'id-ID':'en-GB'));
 }
 setInterval(loadStats,60000);
 document.addEventListener('visibilitychange',loadStats);
 document.querySelectorAll('button[data-page="settings"]').forEach(b=>b.addEventListener('click',loadStats));
+const DICT=[["Masuk ke Nexora dan lanjutkan percakapanmu.","Sign in to Nexora and continue your chats."],["Buat akun Nexora dan mulai terhubung.","Create a Nexora account and start connecting."],["Buat Saluran","Create Channel"],["Nexora Key (ketuk untuk salin)","Nexora Key (tap to copy)"],["Ketuk untuk tambah atau ubah","Tap to add or edit"],["Mengunggah foto...","Uploading photo..."],["Foto profil diperbarui","Profile photo updated"],["Isi username atau link lengkap. Kosongkan untuk menghapus.","Enter a username or full link. Leave empty to remove."],["Simpan","Save"],["Nama tidak boleh kosong","Name cannot be empty"],["Browser ini tidak mendukung notifikasi. Coba buka di Chrome.","This browser has no notification support. Try Chrome."],["Pengaturan ini berlaku di perangkat ini.","These settings apply to this device."],["Hapus chat dan story di perangkat ini","Delete chats and stories on this device"],["Ganti password akunmu.","Change your account password."],["Ganti Password","Change Password"],["Konfirmasi password tidak cocok","Passwords do not match"],["Konfirmasi password tidak cocok.","Passwords do not match."],["Data di perangkat ini","Data used on this device"],["Nama, foto, bio, Nexora Key, link","Name, photo, bio, Nexora Key, links"],["Sembunyikan key, hapus data lokal","Hide key, delete local data"],["Password dan perangkat","Password and devices"],["Keluar dari akun ini","Sign out of this account"],["Tambah Kontak","Add Contact"],["Kontak","Contacts"],["Akun","Account"],["Keluar","Logout"],["Pemberitahuan pesan dan panggilan","Messages and call alerts"],["Pesan","Messages"],["Belum dibaca","Unread"],["Grup","Groups"],["Kontak Saya","My Contacts"],["Mencari akun...","Searching..."],["Akun tidak ditemukan","Account not found"],["Kontak sudah ada","Contact already added"],["Kontak ditambahkan","Contact added"],["Ganti wallpaper chat","Change chat wallpaper"],["Ubah ukuran teks","Change text size"],["Unduh cadangan chat","Download chat backup"],["Hapus chat dan story","Delete chats and stories"],["Foto","Photo"],["GANTI FOTO","CHANGE PHOTO"],["Akun berhasil dibuat! Simpan Nexora Key ini. Kamu dapat menggunakannya untuk login.","Account created! Save this Nexora Key, you need it to log in."],["Apakah kamu yakin ingin logout?","Are you sure you want to log out?"],["Saluran tidak ditemukan","Channel not found"],["Belum ada saluran","No channels yet"],["Nama minimal 3 karakter","Name needs at least 3 characters"],["Saluran dibuat","Channel created"],["Hapus","Delete"],["Hapus postingan ini?","Delete this post?"],["Hapus saluran beserta semua postingannya?","Delete this channel and all its posts?"],["Saluran dihapus","Channel deleted"],["Cari pengguna","Find user"],["Cari saluran","Find channel"],["Cari nama atau link saluran...","Search channel name or link..."],["Pesan dihapus","Message deleted"],["Pesan suara","Voice message"],["Belum ada chat. Tambah teman di Contacts.","No chats yet. Add friends in Contacts."],["Pesan baru","New message"],["Hari ini","Today"],["Hapus untuk semua?","Delete for everyone?"],["Info Saluran","Channel Info"],["Belum ada deskripsi","No description"],["Ganti foto saluran","Change channel photo"],["Ubah nama dan deskripsi","Edit name and description"],["Ikuti saluran","Follow channel"],["Cari di saluran","Search in channel"],["Hapus saluran","Delete channel"],["Ubah Saluran","Edit Channel"],["terakhir dilihat","last seen"],["Kirim pesan pertamamu","Send your first message"],["Kamu","You"],["Balas","Reply"],["Teruskan","Forward"],["Lepas pin","Unpin"],["Salin","Copy"],["Hapus untuk semua","Delete for everyone"],["Edit pesan:","Edit message:"],["Teruskan ke","Forward to"],["Pesan diteruskan","Message forwarded"],["Merekam... tekan ⏹ untuk mengirim","Recording... tap ⏹ to send"],["Mikrofon tidak bisa dipakai","Microphone unavailable"],["Cari pesan:","Search messages:"],["Tidak ditemukan","Not found"],["Ketik pesan","Type a message"],["Tulis info","Write an update"],["Tambahkan tulisan...","Add a caption..."],["Grup baru","New group"],["Lihat kontak","View contact"],["Cari","Search"],["Senyapkan notifikasi","Mute notifications"],["Bunyikan notifikasi","Unmute notifications"],["Bunyikan / senyapkan","Mute / unmute"],["Lepas pin chat","Unpin chat"],["Keluarkan dari arsip","Unarchive"],["Arsipkan","Archive"],["Diarsipkan","Archived"],["Blokir","Block"],["Tema obrolan","Chat theme"],["Belum ada foto","No photos yet"],["Suara","Voice"],["Buat grup","Create group"],["Nama grup","Group name"],["ketuk untuk info grup","tap for group info"],["Mantan anggota","Former member"],["Belum ada pesan","No messages yet"],["Keluar dari grup","Leave group"],["Keluar dari grup ini?","Leave this group?"],["Tambah","Add"],["Story saya","My story"],["Belum ada story","No stories yet"],["Hapus story ini?","Delete this story?"],["Belum ada deskripsi grup","No group description"],["Ganti foto grup","Change group photo"],["Tambah anggota","Add member"],["Ubah grup","Edit group"],["Keluarkan","Remove"],["sudah dibuka","already opened"],["Foto sekali lihat","View-once photo"],["Video sekali lihat","View-once video"],["Hanya bisa dibuka 1x. Buka sekarang?","You can open this once. Open now?"],["Sudah dibuka","Already opened"],["Saluran ini publik: semua pengguna Nexora bisa melihatnya.","This channel is public: every Nexora user can see it."],["Ubah","Edit"],["Ikuti","Follow"],["Diikuti","Following"],["Bagikan","Share"],["Tautan saluran","Channel link"],["Pemilik","Owner"],["Hanya pengikut di kontakmu yang tampil.","Only followers in your contacts are shown."],["Laporkan saluran","Report channel"],["Laporan terkirim","Report sent"],["Anggota","Members"],["Pengaturan","Settings"],["Tambah ke favorit","Add to favorites"],["Hapus dari favorit","Remove from favorites"],["Ekspor obrolan","Export chat"],["Bersihkan obrolan (di HP ini)","Clear chat (this device)"],["Daftar blokir","Blocked list"],["Buat kode pemulihan","Create recovery code"],["Kode pemulihan","Recovery code"],["Lupa password atau Nexora Key?","Forgot password or Nexora Key?"],["Pulihkan akun","Recover account"],["Pulihkan","Recover"],["Laporan","Reports"],["Video tidak bisa diputar","Cannot play video"],["Unduh","Download"],["Putar berulang","Loop"],["Mundur 10 detik","Back 10 seconds"],["Maju 10 detik","Forward 10 seconds"],["Putar foto","Rotate photo"],["Kecepatan video","Playback speed"],["Pas / penuhi layar","Fit / fill screen"],["Akun terdaftar","Registered accounts"],["Aktif sekarang","Active now"],["Segera hadir","Coming soon"],["Muat ulang sekarang","Reload now"],["Versi baru Nexora tersedia. Tutup aplikasi lalu buka lagi.","A new Nexora version is available. Close the app and reopen it."],["Cerita","Stories"],["Panggilan","Call"],["Setelan","Setting"],["Preferensi","Preferences"],["Tentang","About"],["Sesi","Session"],["Profil","Profile"],["Privasi","Privacy"],["Keamanan","Security"],["Notifikasi","Notifications"],["Tampilan","Appearance"],["Langganan","Subscription"],["Penyimpanan","Storage"],["Bantuan","Help"],["Undang teman","Invite a friend"],["Bagikan link Nexora","Share the Nexora link"],["Cara memakai Nexora","How to use Nexora"],["Wallpaper, ukuran teks, cadangan","Wallpaper, font size, backup"],["Bahasa aplikasi","App language"],["Semua","All"],["Percakapanmu","Your conversations"],["Cari kontak...","Find a contact..."],["Cari...","Search..."],["Semua orangmu di satu tempat.","Your people, all in one place."],["Bagikan momenmu.","Share your moments with everyone."],["Saluran","Channels"],["Cerita Terbaru","Recent Stories"],["Hanya kalian berdua yang punya akses lewat aplikasi. Belum terenkripsi end-to-end.","Only you two have access through the app. Not end-to-end encrypted yet."],["Izin aktif. Notifikasi pesan menyusul setelah chat online.","Permission granted."],["Nexora Key di layar","Nexora Key on screen"],["Sembunyikan Nexora Key di layar","Hide Nexora Key on screen"],["Tampilkan Nexora Key di layar","Show Nexora Key on screen"],["Hapus semua chat, grup, dan story di perangkat ini?","Delete all chats, groups and stories on this device?"],["Nexora, Connect Beyond Limits. Versi 2.0 (preview). Chat, grup, story, dan panggilan belum terhubung antar pengguna.","Nexora, Connect Beyond Limits. Version 2.0 (preview)."],["Kelola akun, privasi, notifikasi, dan preferensi.","Manage your account, privacy, notifications and preferences."],["Supabase library gagal dimuat. Periksa koneksi internet.","Could not load. Check your internet connection."],["Username harus 3–24 karakter dan hanya boleh memakai huruf, angka, atau underscore.","Username must be 3–24 letters, numbers or underscores."],["Lengkapi semua data login.","Fill in all login fields."],["Password minimal 8 karakter.","Password needs at least 8 characters."],["Data login salah","Wrong login details"],["Username sudah digunakan","Username already taken"],["Tunggu 10 menit sebelum mencoba lagi","Wait 10 minutes before trying again"],["Saluran Nexora","Nexora channel"],["Maksimal 5 saluran per akun.","Up to 5 channels per account."],["Beri atau cabut langganan permanen","Give or remove permanent subscription"],["Beri atau cabut centang biru","Give or remove the blue badge"],["Angkat atau cabut admin","Add or remove admins"],["Kelola Saluran","Manage Channels"],["Cari dan hapus saluran","Find and delete channels"],["Link saluran disalin","Channel link copied"],["Belum ada postingan","No posts yet"],["Tambah kontak dulu di Contacts","Add a contact first in Contacts"],["Pilih anggota dari kontakmu.","Pick members from your contacts."],["Isi nama dan pilih anggota","Enter a name and pick members"],["Anggota diperbarui","Members updated"],["Keluarkan anggota ini?","Remove this member?"],["Pilih foto atau video","Choose a photo or video"],["Laporkan saluran ini?","Report this channel?"],["Sudah pernah dilaporkan","Already reported"],["Sembunyikan semua pesan lama di HP ini?","Hide all old messages on this phone?"],["Blokir pengguna ini? Ia tidak bisa mengirim pesan atau melihat story-mu.","Block this user? They cannot message you or see your stories."],["Ketuk nama untuk membuka blokir.","Tap a name to unblock."],["Belum ada yang diblokir.","Nobody is blocked."],["Blokir dibuka","Unblocked"],["Buat kode baru? Kode lama tidak berlaku lagi.","Create a new code? The old one stops working."],["Simpan di tempat aman. Kode hanya tampil sekali. Siapa pun yang memilikinya bisa mengambil akunmu.","Keep it safe. It is shown once. Anyone who has it can take your account."],["Masukkan kode pemulihan dan password baru.","Enter your recovery code and a new password."],["Berhasil. Username dan Nexora Key sudah terisi, masukkan password barumu lalu Login. Buat kode pemulihan baru setelah masuk.","Done. Enter your new password and log in, then create a new recovery code."],["Saluran yang dilaporkan","Reported channels"],["Tidak ada laporan","No reports"],["Lihat saluran","View channel"],["Abaikan laporan","Dismiss report"],["Format video ini tidak didukung","This video format is not supported"],["Mengunduh...","Downloading..."],["Cek folder Download","Check your Download folder"],["Mengirim…","Sending…"],["Mengirim video…","Sending video…"],["Video maksimal 50 MB","Videos up to 50 MB"],["Story diunggah","Story posted"],["Story dihapus","Story deleted"]],TR=new Map();
+for(const [id,en] of DICT)prefs.lang==='id'?TR.set(en,id):TR.set(id,en);
+const PRE=prefs.lang==='id'?[]:[['Gagal mengunduh:','Download failed:'],['Gagal mengirim:','Send failed:'],['Gagal memuat:','Failed to load:'],['Gagal:','Failed:'],['terakhir dilihat','last seen']];
+function tr(raw){
+ const text=raw.trim();if(!text)return raw;
+ const m=text.match(/^([^\p{L}\p{N}]*)(.*)$/su),head=m[1],body=m[2];
+ let out=TR.get(body);
+ if(!out){const p=PRE.find(x=>body.startsWith(x[0]));if(p)out=p[1]+body.slice(p[0].length)}
+ if(!out&&prefs.lang!=='id'){const n=body.replace(/(\d+) pengikut/,'$1 followers').replace(/(\d+) anggota/,'$1 members').replace(/(\d+) laporan/,'$1 reports').replace(/^Grup ·/,'Group ·').replace(/^Saluran (publik )?·/,'Channel ·').replace(/^Dibuat/,'Created').replace(/^diedit/,'edited');if(n!==body)out=n}
+ return out?raw.replace(text,()=>head+out):raw;
+}
+const KEEP='.bubble,.ch-post,.chat-title,.dm-name,.ci-hero h2,.ci-center h2,.ci-card p,.st-text,.dm-quote,.chat-preview strong,script,style,textarea,#setName,#setUser,#pvName,#pvBio';
+const OK='i,.msg-time,.ch-post>small,.ch-post button,.dm-name>small';
+function walk(node){
+ if(node.nodeType===3){const el=node.parentElement;if(!el||(el.closest(KEEP)&&!el.matches(OK)))return;const next=tr(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next;return}
+ if(node.nodeType!==1||node.matches('script,style'))return;
+ if(node.placeholder){const next=tr(node.placeholder);if(next!==node.placeholder)node.placeholder=next}
+ node.childNodes.forEach(walk);
+}
+translateUI=function(){
+ walk(document.body);
+ new MutationObserver(list=>list.forEach(m=>{m.type==='characterData'?walk(m.target):m.addedNodes.forEach(walk)})).observe(document.body,{childList:true,subtree:true,characterData:true});
+ $('langName').textContent=prefs.lang==='id'?'Indonesia':'English';
+};
+const ask=window.confirm.bind(window),write=window.prompt.bind(window);
+window.confirm=t=>ask(tr(t));window.prompt=(t,v)=>write(tr(t),v);
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2706,7 +2732,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260011;
+const NEXORA_BUILD=202612260012;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
