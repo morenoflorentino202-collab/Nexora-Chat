@@ -506,6 +506,25 @@ html.bigtext .message .bubble{font-size:15px}
 .st-x{position:absolute;top:14px;left:14px;width:40px;height:40px;border-radius:50%;border:0;background:#0008;color:#fff}
 #storyDraft .compose-input{color:#fff}
 </style>
+<style>
+#dm,#channelView{background:#12121f}
+#dmList,.ch-posts{background-color:#12121f;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.day-chip{align-self:center;flex-shrink:0;margin:10px 0 6px;padding:5px 12px;border-radius:9px;background:#22223a;color:#a9a8c4;font-size:11px}
+#dmList .message{max-width:82%;align-self:flex-start;flex-shrink:0}
+#dmList .message.mine{align-self:flex-end}
+#dmList .bubble,#dmList .message.mine .bubble,.ch-post{font-size:14.5px;line-height:1.45;padding:8px 12px 6px;border:0;border-radius:4px 14px 14px 14px;background:#24243a;color:#ecebf5;box-shadow:0 1px 1px #0004}
+#dmList .message.mine .bubble{background:#453a78;border-radius:14px 4px 14px 14px}
+#dmList .msg-time,.ch-post small{display:block;text-align:right;font-size:10px;color:#ffffff80;margin-top:3px}
+.ch-post{align-self:flex-start;flex-shrink:0;min-width:130px;max-width:90%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-post button{float:left;color:#ffffff70;padding:2px 0 0;margin-top:-16px;font-size:10px}
+#dm .ch-send,#channelView .ch-send{align-items:center;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#12121f}
+#dm .compose-input,#channelView .compose-input{border:0;border-radius:24px;background:#24243a;color:#ecebf5;font-size:14.5px;padding:12px 16px}
+#dm .send-btn,#channelView .send-btn{border-radius:50%;background:#7c5ce0;color:#fff;flex-shrink:0}
+html.light #dm,html.light #channelView,html.light #dmList,html.light .ch-posts,html.light #dm .ch-send,html.light #channelView .ch-send{background-color:#dfdce9}
+html.light #dmList .bubble,html.light .ch-post,html.light #dm .compose-input,html.light #channelView .compose-input,html.light .day-chip{background:#efedf6;color:#29263a}
+html.light #dmList .message.mine .bubble{background:#cfc5f2;color:#29263a}
+html.light #dmList .msg-time,html.light .ch-post small,html.light .ch-post button{color:#29263a99}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -1584,7 +1603,7 @@ async function openChannel(id){
  if(error){toast('Gagal: '+error.message);return}
  closeChannel();
  const v=document.createElement('div');v.id='channelView';
- v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1;display:flex;align-items:center;gap:10px;font-size:16px" onclick="channelInfo(\''+id+'\')">'+chPic(c,'ch-mini')+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span><button onclick="shareChannel(\''+id+'\')" aria-label="Bagikan link">🔗</button>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map(p=>'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+new Date(p.created_at).toLocaleString('id-ID')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1;display:flex;align-items:center;gap:10px;font-size:16px" onclick="channelInfo(\''+id+'\')">'+chPic(c,'ch-mini')+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span><button onclick="shareChannel(\''+id+'\')" aria-label="Bagikan link">🔗</button>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map((p,i)=>dayChip(posts,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+hm(p.created_at)+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
  document.body.appendChild(v);
 }
 function closeChannel(){$('channelView')?.remove()}
@@ -1737,11 +1756,17 @@ async function loadMsgs(){
  const paths=msgs.filter(m=>m.image_path).map(m=>m.image_path),urls={};
  if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>urls[x.path]=x.signedUrl);
  if(peer?.id!==id)return;
- $('dmList').innerHTML=msgs.map(m=>{
+ $('dmList').innerHTML=msgs.map((m,i)=>{
   const mine=m.sender===me,q=msgs.find(x=>x.id===m.reply_to);
-  return '<div class="message '+(mine?'mine':'')+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote">'+escapeHtml(q.body||'📷 Foto')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body))+'<div class="msg-time">'+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div></div></div>';
+  return dayChip(msgs,i)+'<div class="message '+(mine?'mine':'')+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote">'+escapeHtml(q.body||'📷 Foto')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body))+'<div class="msg-time">'+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div></div></div>';
  }).join('')||'<p class="st-none" style="margin:auto">Kirim pesan pertamamu</p>';
  $('dmList').scrollTop=$('dmList').scrollHeight;
+}
+function dayChip(list,i){
+ const d=new Date(list[i].created_at).toDateString();
+ if(i&&new Date(list[i-1].created_at).toDateString()===d)return '';
+ const label=d===new Date().toDateString()?'Hari ini':new Date(list[i].created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+ return '<div class="day-chip">'+label+'</div>';
 }
 function msgMenu(id){
  const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;
