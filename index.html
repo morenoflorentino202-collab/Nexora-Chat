@@ -604,6 +604,27 @@ button:active{filter:brightness(1.15)}
 .sending img,.sending video{width:100%;height:100px;object-fit:cover;display:block;opacity:.6}
 .sending span{display:block;padding:4px}
 </style>
+<style>
+/* gelembung ala WA */
+#dmList{gap:3px}
+#dmList .bubble{position:relative;display:flow-root;border-radius:18px;padding:8px 12px}
+#dmList .message.mine .bubble{background:#453a98;border-radius:18px 4px 18px 18px}
+#dmList .message:not(.mine) .bubble{border-radius:4px 18px 18px 18px}
+#dmList .bubble:before{content:"";position:absolute;top:0;left:-7px;border:7px solid transparent;border-top-color:#24243a;border-bottom:0}
+#dmList .mine .bubble:before{left:auto;right:-7px;border-top-color:#453a98}
+#dmList .msg-time{float:right;margin:7px -3px -3px 10px}
+#dmList .dm-quote{font-size:12.5px;border-left:4px solid #fff;max-height:64px;border-radius:10px}
+#dm.is-group .message{display:flex;gap:9px;align-items:flex-start;max-width:90%}
+#dm.is-group .message>.chat-avatar{width:30px;height:30px;font-size:13px;flex-shrink:0}
+.g-tabs{display:flex;border-bottom:1px solid var(--line);margin-top:8px}
+.g-tabs button{flex:1;padding:14px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font-weight:700}
+.g-tabs button.on{color:var(--white);border-bottom-color:#a78bfa}
+.g-panel[hidden]{display:none}
+.gm-row small{display:block;color:var(--muted);font-size:11px}
+.ch-post{align-self:stretch;max-width:100%;background:#2b3a82!important;color:#fff!important;border-radius:20px}
+.ch-post small{color:#ffffffb0!important}
+.ch-note{text-align:center;max-width:85%;line-height:1.5}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -1986,7 +2007,7 @@ async function loadMsgs(){
  const rows=list.map((m,i)=>{
   const urls={};for(const x of [m.image_path,m.audio_path,m.video_path])if(x&&!m.view_once)urls[x]=urlCache[x]?.url;
   const mine=m.sender===me,q=list.find(x=>x.id===m.reply_to),re=Object.values(m.reactions||{});
-  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote">'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+mediaHtml(m,mine,urls)+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
+  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote"><b>'+escapeHtml(q.sender===me?'Kamu':peer.display_name||peer.usn)+'</b><br>'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+mediaHtml(m,mine,urls)+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
  });
  paintRows(box,list,rows);
  box.dataset.last=list[list.length-1]?.id||'';
@@ -2137,10 +2158,10 @@ async function loadGroup(){
  if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
  if(group?.id!==id)return;
  groupSig=sig;
- const box=$('dmList'),bottom=!box.children.length||box.scrollHeight-box.scrollTop-box.clientHeight<90,list=r.slice().reverse();
+ const box=$('dmList'),bottom=!box.children.length||box.scrollHeight-box.scrollTop-box.clientHeight<90,list=r.filter(m=>new Date(m.created_at)>(prefs.cleared?.[id]||0)).reverse();
  box.innerHTML=list.map((m,i)=>{
   const mine=m.sender===me,who=people.find(x=>x.id===m.sender);
-  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'"><div class="bubble">'+(mine?'':'<b class="gr-who">'+escapeHtml(who?who.display_name||who.usn:'Mantan anggota')+'</b>')+(urlCache[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urlCache[m.image_path].url)+'" alt="Foto">':'')+escapeHtml(m.body)+'<div class="msg-time">'+hm(m.created_at)+'</div></div></div>';
+  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'">'+(mine?'':pic(who||{usn:'?'}))+'<div class="bubble">'+(mine?'':'<b class="gr-who">'+escapeHtml(who?who.display_name||who.usn:'Mantan anggota')+'</b>')+(urlCache[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urlCache[m.image_path].url)+'" alt="Foto">':'')+escapeHtml(m.body)+'<div class="msg-time">'+hm(m.created_at)+'</div></div></div>';
  }).join('')||'<p class="st-none" style="margin:auto">Belum ada pesan</p>';
  if(bottom)box.scrollTop=box.scrollHeight;
 }
@@ -2376,6 +2397,70 @@ $('app').ownerDocument.addEventListener('click',e=>{
  const id=img.closest('[data-id]')?.dataset.id,m=msgs.find(x=>x.id===id);if(!m)return;
  e.stopPropagation();fullView(img.src,false,m.image_path);
 },true);
+openChannel=async function(id){
+ const c=channels.find(x=>x.id===id)||(await sb.from('channels').select('*').eq('id',id).maybeSingle()).data;
+ if(!c){toast('Saluran tidak ditemukan');return}
+ const uid=(await sb.auth.getUser()).data.user.id,mine=uid===c.owner_id;
+ const {data:posts,error}=await sb.rpc('channel_feed',{p_channel:id});
+ if(error){toast('Gagal: '+error.message);return}
+ const n=(await sb.rpc('channel_followers',{p_channel:id})).data||0;
+ closeChannel();
+ const list=posts.slice().reverse(),v=document.createElement('div');v.id='channelView';
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button>'+chPic(c,'ch-mini')+'<span class="dm-name" onclick="channelInfo(\''+id+'\')">'+escapeHtml(c.name)+(c.verified?BADGE:'')+'<small>'+Number(n)+' pengikut</small></span><button onclick="shareChannel(\''+id+'\')" aria-label="Tautan">🔗</button><button onclick="channelInfo(\''+id+'\')" aria-label="Info">⋮</button></div><div class="ch-posts"><div class="day-chip ch-note">Saluran ini publik: semua pengguna Nexora bisa melihatnya.</div>'+list.map((p,i)=>dayChip(list,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>👁 '+Number(p.views)+' · '+hm(p.created_at)+(mine?' ✓':'')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join('')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis info"><button class="send-btn" onclick="sendPost(\''+id+'\')">'+IC.send+'</button></div>':'');
+ document.body.appendChild(v);
+ v.querySelector('.ch-posts').scrollTop=1e9;
+};
+channelInfo=async function(id){
+ const {data:c}=await sb.from('channels').select('*').eq('id',id).maybeSingle();
+ if(!c){toast('Saluran tidak ditemukan');return}
+ const mine=(await sb.auth.getUser()).data.user.id===c.owner_id;
+ const n=(await sb.rpc('channel_followers',{p_channel:id})).data||0;
+ const people=(await sb.rpc('channel_people',{p_channel:id})).data||[];
+ const followed=!!(await sb.from('channel_follows').select('channel_id').eq('channel_id',id).maybeSingle()).data;
+ info=c;closeInfo();
+ const v=document.createElement('div');v.id='chInfo';
+ const btn=(i,t,a)=>'<button onclick="'+a+'">'+i+'<small>'+t+'</small></button>';
+ const row=(i,t,a,k)=>'<button class="pv-row '+(k||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
+ v.innerHTML='<div class="ci-top"><button onclick="closeInfo()">←</button></div><div class="ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran · '+Number(n)+' pengikut</small><div class="ci-actions">'+btn('↗','Bagikan',"shareChannel('"+id+"')")+btn(IC.search,'Cari','findPost()')+(mine?btn('✎','Ubah','editChannel()'):btn(followed?'✓':'＋',followed?'Diikuti':'Ikuti','followChannel('+followed+')'))+'</div></div>'
+ +'<div class="ci-card"><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat '+new Date(c.created_at).toLocaleDateString('id-ID')+'</small></div>'
+ +(mine?'<div class="ci-card">'+row('📷','Ganti foto saluran<input type="file" id="chFile" accept="image/*" hidden onchange="channelPhoto(this)">',"$('chFile').click()")+'</div>':'')
+ +'<div class="ci-card"><small>'+Number(n)+' pengikut</small>'+row('🔗','Tautan saluran',"shareChannel('"+id+"')")+(mine?'<div class="gm-row"><span class="chat-avatar dm-pic">'+avatarHtml()+'</span><span>Kamu</span><em>Pemilik</em></div>':'')+people.map(p=>'<div class="gm-row">'+pic(p)+'<span>'+escapeHtml(p.display_name||p.usn)+'</span></div>').join('')+'<p><small>Hanya pengikut di kontakmu yang tampil.</small></p></div>'
+ +'<div class="ci-card">'+(mine||isStaff()?row('🗑','Hapus saluran','deleteFromInfo()','ci-danger'):'')+(mine?'':row('👎','Laporkan saluran',"reportChannel('"+id+"')",'ci-danger'))+'</div>';
+ document.body.appendChild(v);
+};
+async function reportChannel(id){
+ if(!confirm('Laporkan saluran ini?'))return;
+ const {error}=await sb.from('channel_reports').insert({channel_id:id});
+ toast(error?(error.code==='23505'?'Sudah pernah dilaporkan':'Gagal: '+error.message):'Laporan terkirim');
+}
+let gTab=0;
+function groupTab(n){gTab=n;document.querySelectorAll('.g-panel').forEach((x,i)=>x.hidden=i!==n);document.querySelectorAll('.g-tabs button').forEach((x,i)=>x.classList.toggle('on',i===n))}
+const oldGroupInfo=groupInfo;
+groupInfo=async function(){
+ await oldGroupInfo();
+ const page=$('groupPage');if(!page)return;
+ const cards=[...page.querySelectorAll(':scope>.ci-card')],id=gd.id;
+ const media=cards.find(c=>c.querySelector('.ci-media')),people=cards.find(c=>c.querySelector('.gm-row'));
+ const tabs=document.createElement('div');tabs.className='g-tabs';
+ tabs.innerHTML=['Anggota','Media','Pengaturan'].map((t,i)=>'<button onclick="groupTab('+i+')">'+t+'</button>').join('');
+ const panels=[0,1,2].map(()=>{const d=document.createElement('div');d.className='g-panel';return d});
+ cards.forEach(c=>panels[c===people?0:c===media?1:2].appendChild(c));
+ const row=(i,t,a,k)=>'<button class="pv-row '+(k||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
+ panels[2].insertAdjacentHTML('afterbegin','<div class="ci-card">'+row(flags(id).pin?'💔':'♡',flags(id).pin?'Hapus dari favorit':'Tambah ke favorit',"setFlag('"+id+"','pin');groupInfo()")+row('⬆','Ekspor obrolan','exportGroup()')+row('⊖','Bersihkan obrolan (di HP ini)','clearGroup()','ci-danger')+'</div>');
+ page.append(tabs,...panels);
+ const all=(await sb.rpc('group_people',{p_group:id})).data||[];
+ people?.querySelectorAll('.gm-row').forEach((r,i)=>{const b=all[i]?.bio;if(b)r.children[1].insertAdjacentHTML('beforeend','<small>'+escapeHtml(b)+'</small>')});
+ groupTab(gTab);
+};
+async function exportGroup(){
+ const {data:r}=await sb.from('group_messages').select('body,created_at').eq('group_id',gd.id).order('created_at').limit(1000);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([(r||[]).map(m=>new Date(m.created_at).toLocaleString('id-ID')+' '+m.body).join('\n')],{type:'text/plain'}));
+ a.download='obrolan-grup.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function clearGroup(){
+ if(!confirm('Sembunyikan semua pesan lama di HP ini?'))return;
+ prefs.cleared={...prefs.cleared,[gd.id]:Date.now()};savePrefs();groupSig='';loadGroup();toast('Obrolan dibersihkan');
+}
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2383,7 +2468,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260006;
+const NEXORA_BUILD=202612260007;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
