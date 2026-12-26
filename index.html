@@ -468,6 +468,14 @@ html.bigtext .message .bubble{font-size:15px}
 .ch-send{display:flex;gap:9px;padding:12px}
 .modal{max-height:85dvh;overflow:auto}
 </style>
+<style>
+#adminView{position:fixed;inset:0;z-index:16;background:var(--bg);overflow:auto}
+.adm-body{max-width:560px;margin:auto;padding:16px}
+.adm-body .set-row{margin:0 0 9px}
+.adm-input{width:100%}
+.adm-btn{width:100%;margin:10px 0}
+</style>
+<style>.ch-search{margin:12px 0}</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -596,6 +604,7 @@ html.bigtext .message .bubble{font-size:15px}
     <div class="st-row" id="storyRow"></div>
     <div class="section-title">Channels</div>
     <button class="action-btn primary" onclick="newChannel()">＋ Buat Saluran</button>
+    <div class="search ch-search"><span>⌕</span><input id="channelSearch" placeholder="Cari nama atau link saluran..." oninput="searchChannels()"></div>
     <div id="channelList"></div>
     <div class="section-title">Recent Stories</div>
     <div id="storyList"></div>
@@ -1519,14 +1528,24 @@ async function loadStaff(){
  data.role=x?.role||'user';data.premium=!!x?.premium;
  $('adminRow').style.display=isStaff()?'':'none';
  $('subText').textContent=data.premium?'Permanen aktif (fitur segera hadir)':'Segera hadir';
- loadChannels();
+ await loadChannels();
+ openChannelFromLink();
 }
+let channelTimer,channelRequest=0;
+function searchChannels(){clearTimeout(channelTimer);channelTimer=setTimeout(loadChannels,300)}
 async function loadChannels(){
  if(!sb)return;
- const {data:list,error}=await sb.from('channels').select('id,owner_id,name,about,verified').order('verified',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+ const request=++channelRequest;
+ const q=$('channelSearch').value.trim();
+ let query=sb.from('channels').select('id,owner_id,name,about,verified').order('verified',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+ const id=q.match(UUID);
+ if(id)query=query.eq('id',id[0]);
+ else if(q)query=query.ilike('name','%'+q.replace(/[\\%_]/g,'\\$&')+'%');
+ const {data:list,error}=await query;
+ if(request!==channelRequest)return;
  if(error){$('channelList').innerHTML='<p class="st-none">Saluran belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
  channels=list;
- $('channelList').innerHTML=list.length?list.map(c=>'<button class="st-item" onclick="openChannel(\''+c.id+'\')"><span class="ch-pic">'+escapeHtml(c.name.charAt(0).toUpperCase())+'</span><span><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about||'Saluran Nexora')+'</small></span></button>').join(''):'<p class="st-none">Belum ada saluran</p>';
+ $('channelList').innerHTML=list.length?list.map(c=>'<button class="st-item" onclick="openChannel(\''+c.id+'\')"><span class="ch-pic">'+escapeHtml(c.name.charAt(0).toUpperCase())+'</span><span><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about||'Saluran Nexora')+'</small></span></button>').join(''):'<p class="st-none">'+(q?'Saluran tidak ditemukan':'Belum ada saluran')+'</p>';
 }
 function newChannel(){
  openPanel('Buat Saluran','Maksimal 5 saluran per akun.','<input id="chName" maxlength="40" placeholder="Nama saluran"><textarea id="chAbout" maxlength="200" placeholder="Deskripsi"></textarea><button class="action-btn primary" style="width:100%;margin-top:12px" onclick="createChannel()">Buat</button>');
@@ -1539,14 +1558,15 @@ async function createChannel(){
  closeModal();toast('Saluran dibuat');loadChannels();
 }
 async function openChannel(id){
- const c=channels.find(x=>x.id===id);if(!c)return;
+ const c=channels.find(x=>x.id===id)||(await sb.from('channels').select('id,owner_id,name,about,verified').eq('id',id).maybeSingle()).data;
+ if(!c){toast('Saluran tidak ditemukan');return}
  const {data:u}=await sb.auth.getUser();
  const mine=u.user.id===c.owner_id;
  const {data:posts,error}=await sb.from('channel_posts').select('id,body,created_at').eq('channel_id',id).order('created_at',{ascending:false}).limit(100);
  if(error){toast('Gagal: '+error.message);return}
  closeChannel();
  const v=document.createElement('div');v.id='channelView';
- v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1">'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map(p=>'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+new Date(p.created_at).toLocaleString('id-ID')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1">'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span><button onclick="shareChannel(\''+id+'\')" aria-label="Bagikan link">🔗</button>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map(p=>'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+new Date(p.created_at).toLocaleString('id-ID')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
  document.body.appendChild(v);
 }
 function closeChannel(){$('channelView')?.remove()}
@@ -1568,31 +1588,83 @@ async function removeChannel(id){
  if(error){toast('Gagal: '+error.message);return}
  closeChannel();closeModal();toast('Saluran dihapus');loadChannels();
 }
+const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+function adminPage(title,html,back){
+ let v=$('adminView');
+ if(!v){v=document.createElement('div');v.id='adminView';document.body.appendChild(v)}
+ v.innerHTML='<div class="pv-head"><button onclick="'+(back?'openAdmin()':'closeAdmin()')+'">←</button>'+title+'</div><div class="adm-body">'+html+'</div>';
+}
+function closeAdmin(){$('adminView')?.remove()}
+function admRow(icon,title,sub,fn){return '<div class="set-row" onclick="'+fn+'"><span class="set-icon">'+icon+'</span><div class="set-text"><strong>'+title+'</strong><small>'+sub+'</small></div><span>›</span></div>'}
 function openAdmin(){
  if(!isStaff())return;
  const owner=data.role==='owner';
- openPanel(owner?'Owner Control Center':'Admin Panel','Cari pengguna dengan Nexora Key.','<input id="admKey" placeholder="NX-ABCD-1234" maxlength="12"><button class="action-btn" style="width:100%;margin-top:10px" onclick="adminFind()">Cari pengguna</button><div id="admUser"></div>'+(owner?'<div class="section-title">Centang biru saluran</div><div class="adm-list">'+channels.map(c=>'<button class="action-btn" style="width:100%;margin-top:8px" onclick="verifyChannel(\''+c.id+'\','+!c.verified+')">'+escapeHtml(c.name)+(c.verified?BADGE+' · Cabut':' · Beri centang')+'</button>').join('')+'</div>':''));
+ adminPage(owner?'Owner Control Center':'Admin Panel',
+  admRow('💎','Give Subs','Beri atau cabut langganan permanen',"admUserPage('subs')")+
+  (owner?admRow(BADGE,'Channel Verified','Beri atau cabut centang biru',"admChannelPage('verify')")+admRow('🛡️','Admin','Angkat atau cabut admin',"admUserPage('admin')"):'')+
+  admRow('🗑️','Kelola Saluran','Cari dan hapus saluran',"admChannelPage('delete')"));
+}
+let admMode='';
+function admUserPage(mode){
+ admMode=mode;
+ adminPage(mode==='subs'?'Give Subs':'Admin','<input class="compose-input adm-input" id="admKey" placeholder="Nexora Key: NX-ABCD-1234" maxlength="12"><button class="action-btn primary adm-btn" onclick="adminFind()">Cari pengguna</button><div id="admUser"></div>',true);
 }
 async function adminFind(){
  const key=$('admKey').value.trim().toUpperCase();
+ if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key)){toast('Format Nexora Key salah');return}
  const {data:r,error}=await sb.rpc('admin_find',{p_key:key});
  if(error){toast('Gagal: '+error.message);return}
  const x=r?.[0];
- if(!x){$('admUser').textContent='Akun tidak ditemukan';return}
- const b=(label,fn,on)=>'<button class="action-btn" style="width:100%;margin-top:8px" onclick="adminSet(\''+fn+'\',\''+escapeHtml(key)+'\','+on+')">'+label+'</button>';
- $('admUser').innerHTML='<p>@'+escapeHtml(x.usn)+' · '+escapeHtml(x.role)+' · '+(x.premium?'Langganan permanen':'Tanpa langganan')+'</p>'+b(x.premium?'Cabut langganan':'Beri langganan permanen','admin_set_premium',!x.premium)+(data.role==='owner'&&x.role!=='owner'?b(x.role==='admin'?'Cabut admin':'Jadikan admin','admin_set_admin',x.role!=='admin'):'');
+ if(!x){$('admUser').innerHTML='<p class="st-none">Akun tidak ditemukan</p>';return}
+ let button='';
+ if(admMode==='subs')button='<button class="action-btn primary adm-btn" onclick="adminSet(\'admin_set_premium\',\''+key+'\','+!x.premium+')">'+(x.premium?'Cabut langganan':'Beri langganan permanen')+'</button>';
+ else if(x.role!=='owner')button='<button class="action-btn primary adm-btn" onclick="adminSet(\'admin_set_admin\',\''+key+'\','+(x.role!=='admin')+')">'+(x.role==='admin'?'Cabut admin':'Jadikan admin')+'</button>';
+ $('admUser').innerHTML='<div class="ch-post"><strong>@'+escapeHtml(x.usn)+'</strong><small>Peran: '+escapeHtml(x.role)+' · '+(x.premium?'Langganan permanen':'Tanpa langganan')+'</small></div>'+button;
 }
 async function adminSet(fn,key,on){
- if(!/^NX-[A-Z]{4}-[0-9]{4}$/.test(key))return;
+ if(!confirm('Simpan perubahan untuk '+key+'?'))return;
  const {error}=await sb.rpc(fn,{p_key:key,p_on:on});
  if(error){toast('Gagal: '+error.message);return}
  toast('Tersimpan');adminFind();
 }
+function admChannelPage(mode){
+ admMode=mode;
+ adminPage(mode==='verify'?'Channel Verified':'Kelola Saluran','<input class="compose-input adm-input" id="admSearch" placeholder="Nama saluran atau link saluran"><button class="action-btn primary adm-btn" onclick="admSearchChannel()">Cari saluran</button><div id="admChannels"></div>',true);
+ admSearchChannel();
+}
+async function admSearchChannel(){
+ const q=$('admSearch').value.trim();
+ let query=sb.from('channels').select('id,name,about,verified').order('created_at',{ascending:false}).limit(30);
+ const id=q.match(UUID);
+ if(id)query=query.eq('id',id[0]);
+ else if(q)query=query.ilike('name','%'+q.replace(/[\\%_]/g,'\\$&')+'%');
+ const {data:list,error}=await query;
+ if(error){toast('Gagal: '+error.message);return}
+ $('admChannels').innerHTML=list.length?list.map(c=>'<div class="ch-post"><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about)+'</small>'+(admMode==='verify'
+  ?'<button class="action-btn adm-btn" onclick="verifyChannel(\''+c.id+'\','+!c.verified+')">'+(c.verified?'Cabut centang biru':'Beri centang biru')+'</button>'
+  :'<button class="action-btn adm-btn" onclick="admDelete(\''+c.id+'\')">Hapus saluran</button>')+'</div>').join(''):'<p class="st-none">Saluran tidak ditemukan</p>';
+}
 async function verifyChannel(id,on){
  const {error}=await sb.rpc('owner_verify',{p_channel:id,p_on:on});
  if(error){toast('Gagal: '+error.message);return}
- await loadChannels();openAdmin();
+ toast(on?'Centang biru diberikan':'Centang biru dicabut');
+ admSearchChannel();loadChannels();
 }
+async function admDelete(id){await removeChannel(id);admSearchChannel()}
+async function shareChannel(id){
+ const url=location.origin+location.pathname+'#channel-'+id;
+ try{
+  if(navigator.share)await navigator.share({url});
+  else{await navigator.clipboard.writeText(url);toast('Link saluran disalin')}
+ }catch(error){if(error.name!=='AbortError')prompt('Salin link ini:',url)}
+}
+function openChannelFromLink(){
+ const m=location.hash.match(/^#channel-(.+)$/);
+ if(!m||!UUID.test(m[1])||!data.role)return;
+ history.replaceState(null,'',location.pathname);
+ openChannel(m[1]);
+}
+window.addEventListener('hashchange',openChannelFromLink);
 document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',loadChannels));
 applyPrefs();
 applyChatPrefs();
