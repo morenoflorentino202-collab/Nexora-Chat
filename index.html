@@ -999,10 +999,24 @@ async function addContact(key){
   if(error)throw error;
   const person=found?.[0];
   if(!person){toast('Akun tidak ditemukan');return}
+  if(person.id===me){toast('Kamu tidak bisa menambahkan akun sendiri');return}
   if(data.contacts.some(c=>c.key===key)){toast('Kontak sudah ada');return}
+
   data.contacts.push({key,name:person.display_name||person.usn,avatar:person.avatar_url||''});
-  save();toast('Kontak ditambahkan');
- }catch(error){toast('Gagal: '+error.message)}
+  save();
+
+  // Sinkronkan kontak ke database. Trigger SQL auto-mutual akan membuat
+  // baris sebaliknya sehingga kedua akun menjadi kontak satu sama lain.
+  const {error:syncError}=await sb.rpc('sync_contacts',{p_keys:[key]});
+  if(syncError){
+   data.contacts=data.contacts.filter(c=>c.key!==key);
+   save();
+   throw syncError;
+  }
+
+  toast('Kontak ditambahkan dan disinkronkan');
+  if(current==='stories')await refreshStories();
+ }catch(error){toast('Gagal menambahkan kontak: '+error.message)}
 }
 function filterSettings(q){
  document.querySelectorAll('.set-row').forEach(r=>r.style.display=(r.id!=='adminRow'||isStaff())&&r.textContent.toLowerCase().includes(q.trim().toLowerCase())?'':'none');
@@ -1027,7 +1041,7 @@ function openStorage(){
  const kb=Math.ceil(new Blob([JSON.stringify(data)]).size/1024);
  openPanel('Storage',data.chats.length+' chat, '+data.stories.length+' story, '+data.contacts.length+' kontak. Terpakai sekitar '+kb+' KB.','<button class="action-btn" style="width:100%;margin-top:10px" onclick="clearLocal()">Hapus chat dan story</button>');
 }
-function openHelp(){openPanel('Help','Tambah teman lewat Contacts memakai Nexora Key. Ubah foto dan bio di Account. Pesan dan story belum terkirim ke orang lain.','')}
+function openHelp(){openPanel('Help','Tambah teman lewat Contacts memakai Nexora Key. Kontak akan disinkronkan ke database. Story dapat dilihat oleh kontak yang saling menyimpan selama 24 jam. Ubah foto dan bio di Account.','')}
 async function inviteFriend(){
  const url=location.origin+location.pathname;
  try{
@@ -2141,13 +2155,32 @@ setInterval(()=>{if(!document.hidden&&sb&&me){refreshGroups();loadGroup()}},5000
 let feed=[];
 async function refreshStories(){
  if(!sb||!me)return;
- const keys=data.contacts.map(c=>c.key);
- if(keys.length)await sb.rpc('sync_contacts',{p_keys:keys});
- const {data:r,error}=await sb.rpc('story_feed');
- if(error){$('storyList').innerHTML='<p class="st-none">Story belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
- const paths=r.map(x=>x.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
- if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
- feed=r;renderStories();
+ const list=$('storyList');
+ try{
+  // Pastikan kontak yang tersimpan di perangkat tersinkron ke database.
+  const keys=[...new Set((data.contacts||[]).map(c=>c.key).filter(Boolean))];
+  if(keys.length){
+   const {error:syncError}=await sb.rpc('sync_contacts',{p_keys:keys});
+   if(syncError)throw syncError;
+  }
+
+  const {data:r,error}=await sb.rpc('story_feed');
+  if(error)throw error;
+  feed=Array.isArray(r)?r:[];
+
+  const paths=[...new Set(feed.map(x=>x.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now())))];
+  if(paths.length){
+   const {data:urls,error:urlError}=await sb.storage.from('chat').createSignedUrls(paths,3600);
+   if(urlError)throw urlError;
+   (urls||[]).forEach(x=>{
+    if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000};
+   });
+  }
+  renderStories();
+ }catch(error){
+  console.error('Nexora Stories:',error);
+  if(list)list.innerHTML='<p class="st-none">Gagal memuat Story: '+escapeHtml(error.message)+'</p>';
+ }
 }
 storyBg=function(x){
  const url=urlCache[x.image_path]?.url;
