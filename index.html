@@ -1260,7 +1260,7 @@ function confirmModal(){
  }
  if(modalType==='story'){
   if(!value){toast('Write something first');return}
-  data.stories.unshift({text:value,time:Date.now()});closeModal();save();toast('Story saved on this device');return;
+  closeModal();publishStory(value);return;
  }
  if(modalType==='newCall'){
   if(!value){toast('Select a contact first');return}
@@ -1763,7 +1763,7 @@ async function refreshDms(){
 }
 async function startDm(){
  me=(await sb.auth.getUser()).data.user.id;
- refreshDms();refreshGroups();
+ refreshDms();refreshGroups();refreshStories();
  if(live)return;live=true;
  sb.channel('dm').on('postgres_changes',{event:'*',schema:'public',table:'messages'},syncDm).subscribe();
  setInterval(()=>{if(!document.hidden)syncDm()},10000);
@@ -2138,6 +2138,68 @@ async function leaveGroup(){
 const plainModal=openModal;
 openModal=function(type){type==='group'?newGroup():plainModal(type)};
 setInterval(()=>{if(!document.hidden&&sb&&me){refreshGroups();loadGroup()}},5000);
+let feed=[];
+async function refreshStories(){
+ if(!sb||!me)return;
+ const keys=data.contacts.map(c=>c.key);
+ if(keys.length)await sb.rpc('sync_contacts',{p_keys:keys});
+ const {data:r,error}=await sb.rpc('story_feed');
+ if(error){$('storyList').innerHTML='<p class="st-none">Story belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
+ const paths=r.map(x=>x.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
+ if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
+ feed=r;renderStories();
+}
+storyBg=function(x){
+ const url=urlCache[x.image_path]?.url;
+ if(url)return "background-image:url('"+escapeHtml(url)+"')";
+ const c=colors[Math.floor(new Date(x.created_at)/1000)%colors.length];
+ return 'background-image:linear-gradient(160deg,'+c[0]+','+c[1]+')';
+};
+const face=x=>x.avatar_url?'<img src="'+escapeHtml(x.avatar_url)+'" alt="">':escapeHtml(x.name.charAt(0).toUpperCase());
+renderStories=function(){
+ const users=[...new Set(feed.map(x=>x.user_id))].sort((a,b)=>(b===me)-(a===me));
+ const last=u=>feed.filter(x=>x.user_id===u).pop();
+ const label=x=>x.user_id===me?'Story saya':x.name;
+ $('storyRow').innerHTML='<button class="st-card st-mine" onclick="openModal(\'story\')"><span class="st-ring">'+avatarHtml()+'<i>＋</i></span><b>Tambah</b></button>'+users.map(u=>{const x=last(u);return '<button class="st-card" style="'+storyBg(x)+'" onclick="viewStory(\''+u+'\',0)"><span class="st-ring">'+face(x)+'</span><span class="st-text">'+escapeHtml(x.body)+'</span><b>'+escapeHtml(label(x))+'</b></button>'}).join('');
+ $('storyList').innerHTML=users.map(u=>{const x=last(u);return '<button class="st-item" onclick="viewStory(\''+u+'\',0)"><span class="st-thumb" style="'+storyBg(x)+'"></span><span><strong>'+escapeHtml(label(x))+'</strong><small>'+hm(x.created_at)+'</small></span></button>'}).join('')||'<p class="st-none">Belum ada story</p>';
+};
+viewStory=function(user,i){
+ closeStory();
+ const x=feed.filter(s=>s.user_id===user)[i];if(!x)return;
+ const v=document.createElement('div');v.id='storyView';v.style.cssText=storyBg(x);
+ v.innerHTML='<div class="st-bar"><span></span></div><div class="st-top"><button onclick="closeStory()">←</button><strong>'+escapeHtml(x.name)+' · '+hm(x.created_at)+'</strong>'+(user===me?'<button onclick="deleteStory(\''+x.id+'\')">🗑</button>':'')+'</div><p class="'+(x.image_path?'st-cap':'')+'">'+escapeHtml(x.body)+'</p>';
+ v.onclick=e=>{if(!e.target.closest('button'))viewStory(user,i+1)};
+ document.body.appendChild(v);
+ storyTimer=setTimeout(()=>viewStory(user,i+1),5000);
+};
+deleteStory=async function(id){
+ clearTimeout(storyTimer);
+ if(!confirm('Hapus story ini?')){closeStory();return}
+ const {error}=await sb.from('stories').delete().eq('id',id);
+ if(error){toast('Gagal: '+error.message);return}
+ closeStory();toast('Story dihapus');refreshStories();
+};
+async function publishStory(body,image){
+ try{
+  const row={body};
+  if(image){
+   const blob=await(await fetch(image)).blob();
+   row.image_path=me+'/story/'+crypto.randomUUID()+'.jpg';
+   const up=await sb.storage.from('chat').upload(row.image_path,blob,{contentType:'image/jpeg'});
+   if(up.error)throw up.error;
+  }
+  const {error}=await sb.from('stories').insert(row);
+  if(error)throw error;
+  toast('Story diunggah');refreshStories();return true;
+ }catch(error){toast('Gagal: '+error.message);return false}
+}
+postStory=async function(){
+ const text=$('stCaption').value.trim(),image=draft;
+ cancelStory();toast('Mengunggah...');
+ publishStory(text,image);
+};
+document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',refreshStories));
+setInterval(()=>{if(!document.hidden&&current==='stories')refreshStories()},15000);
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2145,7 +2207,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260002;
+const NEXORA_BUILD=202612260003;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
