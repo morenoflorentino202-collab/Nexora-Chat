@@ -625,6 +625,7 @@ button:active{filter:brightness(1.15)}
 .ch-post small{color:#ffffffb0!important}
 .ch-note{text-align:center;max-width:85%;line-height:1.5}
 </style>
+<style>.modal-overlay{z-index:1100}.forgot{display:block;margin:14px auto 0;background:none;border:0;color:#a78bfa;font-size:12px}.adm-rep{margin-bottom:10px}</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -2461,6 +2462,59 @@ function clearGroup(){
  if(!confirm('Sembunyikan semua pesan lama di HP ini?'))return;
  prefs.cleared={...prefs.cleared,[gd.id]:Date.now()};savePrefs();groupSig='';loadGroup();toast('Obrolan dibersihkan');
 }
+const plainChatMenu=chatMenu;
+chatMenu=function(){
+ plainChatMenu();
+ const menu=$('dmMenu');if(!menu)return;
+ const b=document.createElement('button');b.textContent='Blokir';b.className='ci-danger';b.onclick=()=>{menu.remove();blockPeer()};menu.appendChild(b);
+};
+async function blockPeer(){
+ if(!confirm('Blokir pengguna ini? Ia tidak bisa mengirim pesan atau melihat story-mu.'))return;
+ const {data:key,error}=await sb.rpc('block_user',{p_user:peer.id});
+ if(error){toast('Gagal: '+error.message);return}
+ data.contacts=data.contacts.filter(c=>c.key!==key);save();closeDm();toast('Pengguna diblokir');refreshStories();
+}
+const plainPrivacy=openPrivacy;
+openPrivacy=function(){plainPrivacy();$('modalFields').insertAdjacentHTML('beforeend',act('🚫 Daftar blokir','blockList()'))};
+async function blockList(){
+ const {data:r,error}=await sb.rpc('my_blocks');
+ if(error){toast('Gagal: '+error.message);return}
+ openPanel('Daftar blokir',r.length?'Ketuk nama untuk membuka blokir.':'Belum ada yang diblokir.',r.map(x=>act(escapeHtml(x.name),"unblock('"+x.id+"')")).join(''));
+}
+async function unblock(id){
+ const {error}=await sb.rpc('unblock_user',{p_user:id});
+ if(error){toast('Gagal: '+error.message);return}
+ toast('Blokir dibuka');blockList();
+}
+const plainSecurity=openSecurity;
+openSecurity=function(){plainSecurity();$('modalFields').insertAdjacentHTML('beforeend',act('🔑 Buat kode pemulihan','makeCode()'))};
+async function makeCode(){
+ if(!confirm('Buat kode baru? Kode lama tidak berlaku lagi.'))return;
+ const {data:code,error}=await sb.rpc('make_recovery_code');
+ if(error){toast('Gagal: '+error.message);return}
+ openPanel('Kode pemulihan','Simpan di tempat aman. Kode hanya tampil sekali. Siapa pun yang memilikinya bisa mengambil akunmu.','<input readonly value="'+escapeHtml(code)+'" onclick="this.select()">'+act('Salin',"navigator.clipboard?.writeText('"+escapeHtml(code)+"').then(()=>toast('Disalin'))"));
+}
+$('loginForm').insertAdjacentHTML('beforeend','<button type="button" class="forgot" onclick="forgot()">Lupa password atau Nexora Key?</button>');
+function forgot(){
+ if(!sb&&!initializeSupabase())return;
+ openPanel('Pulihkan akun','Masukkan kode pemulihan dan password baru.','<input id="rcCode" placeholder="Kode pemulihan" autocomplete="off"><input id="rcPass" type="password" placeholder="Password baru (min. 8)" autocomplete="new-password">'+act('Pulihkan','recover()'));
+}
+async function recover(){
+ const {data:r,error}=await sb.rpc('recover_account',{p_code:$('rcCode').value,p_password:$('rcPass').value});
+ if(error){toast(error.message);return}
+ closeModal();
+ $('loginUsername').value=r[0].usn;$('loginKey').value=r[0].nexora_key;
+ showAuthMessage('Berhasil. Username dan Nexora Key sudah terisi, masukkan password barumu lalu Login. Buat kode pemulihan baru setelah masuk.');
+}
+const plainAdmin=openAdmin;
+openAdmin=function(){plainAdmin();$('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow('🚩','Laporan','Saluran yang dilaporkan','admReports()'))};
+async function admReports(){
+ const {data:r,error}=await sb.rpc('report_list');
+ if(error){toast('Gagal: '+error.message);return}
+ adminPage('Laporan',r.map(x=>'<div class="ch-post adm-rep"><strong>'+escapeHtml(x.name)+'</strong><small>'+Number(x.total)+' laporan</small>'+act('Lihat saluran',"openChannel('"+x.id+"')")+act('Abaikan laporan',"dismissReport('"+x.id+"')")+act('Hapus saluran',"removeReported('"+x.id+"')")+'</div>').join('')||'<p class="st-none">Tidak ada laporan</p>',true);
+}
+async function dismissReport(id){await sb.rpc('report_dismiss',{p_channel:id});admReports()}
+async function removeReported(id){await removeChannel(id);admReports()}
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2468,7 +2522,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260007;
+const NEXORA_BUILD=202612260008;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
