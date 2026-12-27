@@ -713,6 +713,25 @@ html.light #typingBubble{background:#efedf6}
 .bp-ctl button.on{color:#f472b6;filter:drop-shadow(0 0 7px #ec4899)}
 .bp #bigPlay{width:78px;height:78px;border-radius:28px;background:#1d1a36;border:4px solid #a855f7;box-shadow:0 0 24px #ec489988}
 </style>
+<style>
+.mu-search{margin:0 0 10px}
+.mu-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
+.mu-chips button{flex-shrink:0;border:1px solid var(--line);background:none;border-radius:20px;padding:8px 14px;font-size:12px}
+.mu-chips button.on{background:#7c5ce0;border-color:#7c5ce0;color:#fff}
+.set-icon .ic{width:21px;height:21px;color:#c4a5fd}
+.pv-photo label .ic{width:24px;height:24px;color:#fff}
+/* tombol seragam di jendela dan Control Center */
+.modal .adm-btn,#adminView .action-btn{display:block;float:none!important;width:100%;margin:9px 0 0!important;padding:13px!important;border:1px solid #a78bfa40;border-radius:14px;background:#8b5cf621;font-size:13px!important;font-weight:700;text-align:center;color:var(--white)!important}
+.modal .action-btn.primary,#adminView .action-btn.primary{background:linear-gradient(110deg,#8b5cf6,#d946ef);border:0;color:#fff!important}
+#adminView .ch-post{display:block;align-self:auto;background:var(--panel)!important;color:var(--white)!important;max-width:none;margin:0 0 10px;padding:14px}
+#adminView .ch-post small{text-align:left;color:var(--muted)!important}
+.adm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.adm-stats div{text-align:center;padding:12px 4px;border-radius:16px;background:#8b5cf61c}
+.adm-stats b{display:block;font-size:21px}.adm-stats small{font-size:10px;color:var(--muted)}
+.adm-user{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.adm-user>div{flex:1;min-width:0}.adm-user small{display:block;color:var(--muted);font-size:11px}
+#adminView .adm-user .action-btn{width:auto;margin:0!important;padding:9px 12px!important}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -2917,6 +2936,70 @@ async function deleteSong(id){if(!confirm(L('Hapus lagu ini?','Delete this song?
 })();
 const logoutBeforeMusic=logoutNexora;
 logoutNexora=async function(){player.pause();logoutBeforeMusic()};
+/* musik: cari, favorit, urutkan, timer tidur */
+let favOnly=false,byName=false,sleepTimer;
+function filterSongs(){
+ const q=$('songSearch').value.trim().toLowerCase();
+ document.querySelectorAll('#songList .song').forEach(el=>{el.style.display=el.textContent.toLowerCase().includes(q)&&(!favOnly||el.textContent.includes('💜'))?'':'none'});
+}
+const plainDraw=drawSongs;
+drawSongs=function(){if(byName)songs.sort((a,b)=>a.title.localeCompare(b.title));plainDraw();filterSongs()};
+document.querySelector('.mu-add').insertAdjacentHTML('afterend','<div class="search mu-search">'+ICO_SEARCH()+'<input id="songSearch" placeholder="'+L('Cari lagu atau artis...','Search songs or artists...')+'" oninput="filterSongs()"></div><div class="mu-chips"><button id="muFav">💜 '+L('Favorit','Favorites')+'</button><button id="muSort">A–Z</button><button id="muRandom">'+L('Acak semua','Shuffle all')+'</button><button id="muSleep">'+L('Timer tidur','Sleep timer')+'</button></div>');
+function ICO_SEARCH(){return IC.search}
+$('muFav').onclick=()=>{favOnly=!favOnly;$('muFav').classList.toggle('on',favOnly);filterSongs()};
+$('muSort').onclick=()=>{byName=!byName;$('muSort').classList.toggle('on',byName);loadSongs()};
+$('muRandom').onclick=()=>{if(!songs.length)return;shuffle=true;$('bigShuffle').classList.add('on');playSong(songs[Math.floor(Math.random()*songs.length)].id,true)};
+$('muSleep').onclick=()=>openPanel(L('Timer tidur','Sleep timer'),L('Musik berhenti otomatis.','Music stops automatically.'),[0,15,30,60].map(m=>act(m?m+L(' menit',' minutes'):L('Matikan timer','Turn off'),'setSleep('+m+')')).join(''));
+function setSleep(m){clearTimeout(sleepTimer);if(m)sleepTimer=setTimeout(()=>player.pause(),m*60000);$('muSleep').classList.toggle('on',!!m);closeModal()}
+/* tema chat dihapus (disiapkan untuk VIP) */
+prefs.wall='default';
+const menuWithTheme=chatMenu;
+chatMenu=function(){menuWithTheme();$('dmMenu')?.querySelector('[onclick*="nextWall"]')?.remove()};
+openChats=function(){openPanel('Chats','',act(prefs.big?L('Teks normal','Normal text'):L('Teks besar','Large text'),'prefs.big=!prefs.big;savePrefs();openChats()')+act(L('Unduh cadangan chat','Download chat backup'),'backupChats()'))};
+backupChats=async function(){
+ const {data:r,error}=await sb.from('messages').select('sender,body,created_at').order('created_at').limit(5000);
+ if(error){toast('Gagal: '+error.message);return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.map(m=>new Date(m.created_at).toLocaleString()+(m.sender===me?' > ':' < ')+m.body).join('\n')],{type:'text/plain'}));
+ a.download='nexora-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast(L('Cek folder Download','Check Downloads'));
+};
+openHelp=function(){openPanel(L('Bantuan','Help'),L('Tambah teman di Contacts dengan Nexora Key. Foto, nama, dan bio diubah di Account. Simpan kode pemulihan dari Security.','Add friends in Contacts with a Nexora Key. Edit photo, name and bio in Account. Save a recovery code from Security.'),'')};
+openAbout=function(){openPanel('About Nexora','Nexora · Connect Beyond Limits · '+L('Versi ','Version ')+NEXORA_BUILD,'')};
+const webNotif=toggleNotif;
+toggleNotif=async function(){
+ const push=window.median?.onesignal;
+ if(!push){webNotif();return}
+ prefs.notif=!prefs.notif;savePrefs();
+ try{if(prefs.notif){await push.register?.();await push.login(me)}else await push.logout()}catch(e){}
+ toast(prefs.notif?L('Notifikasi diaktifkan','Notifications on'):L('Notifikasi dimatikan','Notifications off'));
+};
+/* ikon Setting seragam */
+const SET_ICONS={openProfile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',openChats:'<path d="M4 5h16v11H9l-5 4z"/>',openPrivacy:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',openSecurity:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',toggleNotif:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',toggleTheme:'<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',toggleLang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18"/>',openStorage:'<path d="M3 7h7l2 3h9v10H3z"/>',openHelp:'<circle cx="12" cy="12" r="9"/><path d="M9.500 9a2.500 2.500 0 1 1 3.500 2.500c-1 .5-1 1-1 2M12 17h.01"/>',inviteFriend:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>',openAbout:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',openAdmin:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',logoutNexora:'<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>',toast:'<path d="M12 3l9 7-9 11L3 10z"/>'};
+document.querySelectorAll('section[data-page="settings"] .set-row').forEach(r=>{const fn=r.getAttribute('onclick')?.match(/^(\w+)/)?.[1],box=r.querySelector('.set-icon');if(SET_ICONS[fn])box.innerHTML=line(SET_ICONS[fn]);if(fn==='toast'){r.querySelector('strong').textContent='Nexora VIP';r.setAttribute('onclick',"toast(L('Nexora VIP segera hadir','Nexora VIP is coming soon'))")}if(fn==='openChats')r.querySelector('small').textContent=L('Ukuran teks, cadangan','Font size, backup')});
+document.querySelector('.pv-photo label').insertAdjacentHTML('afterbegin',IC.cam);
+[...document.querySelector('.pv-photo label').childNodes].forEach(n=>{if(n.nodeType===3)n.remove()});
+/* Control Center */
+const baseAdmin=openAdmin;
+openAdmin=async function(){
+ baseAdmin();const body=$('adminView')?.querySelector('.adm-body');if(!body)return;
+ if(data.role==='owner')body.insertAdjacentHTML('beforeend',admRow('📢',L('Pengumuman','Announcement'),L('Tampil ke semua pengguna','Shown to everyone'),'announcePage()')+admRow('👥',L('Pengguna','Users'),L('Cari dan tangguhkan akun','Find and suspend accounts'),"usersPage('')"));
+ const o=(await sb.rpc('owner_overview')).data;
+ if(o&&body.isConnected)body.insertAdjacentHTML('afterbegin','<div class="adm-stats">'+[[o.users,L('Akun','Accounts')],[o.active,L('Aktif','Active')],[o.premium,'Premium'],[o.channels,L('Saluran','Channels')],[o.suspended,L('Ditangguhkan','Suspended')]].map(x=>'<div><b>'+Number(x[0])+'</b><small>'+x[1]+'</small></div>').join('')+'</div>');
+};
+function announcePage(){adminPage(L('Pengumuman','Announcement'),'<textarea class="compose-input adm-input" id="annText" maxlength="500" rows="5" placeholder="'+L('Tulis pengumuman','Write an announcement')+'"></textarea><button class="action-btn primary adm-btn" onclick="announce($(\'annText\').value)">'+L('Kirim ke semua','Send to everyone')+'</button><button class="action-btn adm-btn" onclick="announce(\'\')">'+L('Hapus pengumuman','Remove announcement')+'</button>',true)}
+async function announce(body){const {error}=await sb.rpc('owner_announce',{p_body:body});toast(error?'Gagal: '+error.message:L('Tersimpan','Saved'))}
+async function usersPage(q){
+ const {data:r,error}=await sb.rpc('owner_users',{p_q:q});
+ if(error){toast('Gagal: '+error.message);return}
+ adminPage(L('Pengguna','Users'),'<input class="compose-input adm-input" id="userQ" placeholder="Username" value="'+escapeHtml(q)+'"><button class="action-btn primary adm-btn" onclick="usersPage($(\'userQ\').value.trim())">'+L('Cari','Search')+'</button>'+r.map(u=>'<div class="adm-user"><div><strong>@'+escapeHtml(u.usn)+'</strong><small>'+escapeHtml(u.role)+(u.premium?' · Premium':'')+(u.suspended?' · '+L('Ditangguhkan','Suspended'):'')+'</small></div>'+(u.role==='owner'?'':'<button class="action-btn" onclick="suspend(\''+u.id+'\','+!u.suspended+')">'+(u.suspended?L('Pulihkan','Restore'):L('Tangguhkan','Suspend'))+'</button>')+'</div>').join(''),true);
+}
+async function suspend(id,on){if(!confirm(on?L('Tangguhkan akun ini?','Suspend this account?'):L('Pulihkan akun ini?','Restore this account?')))return;const {error}=await sb.rpc('owner_suspend',{p_id:id,p_on:on});if(error){toast('Gagal: '+error.message);return}usersPage($('userQ').value.trim())}
+async function showAnnouncement(){
+ const {data:r}=await sb.from('announcements').select('id,body').limit(1);
+ const a=r?.[0];if(!a||prefs.seenAnn===a.id)return;
+ prefs.seenAnn=a.id;savePrefs();openPanel('📢 '+L('Pengumuman','Announcement'),a.body,'');
+}
+const startBeforeAnn=startDm;
+startDm=async function(){await startBeforeAnn();showAnnouncement()};
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2924,7 +3007,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260017;
+const NEXORA_BUILD=202612260018;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
