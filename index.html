@@ -732,6 +732,21 @@ html.light #typingBubble{background:#efedf6}
 .adm-user>div{flex:1;min-width:0}.adm-user small{display:block;color:var(--muted);font-size:11px}
 #adminView .adm-user .action-btn{width:auto;margin:0!important;padding:9px 12px!important}
 </style>
+<style>
+.mobile-nav button{min-width:0!important;flex:1;font-size:8.5px!important;overflow:hidden}
+.ttt-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:160px!important}
+.ttt-modes{display:flex;gap:8px}
+.ttt-modes button{border:1px solid var(--line);background:none;border-radius:20px;padding:9px 13px;font-size:12px}
+.ttt-modes button.on{background:#7c5ce0;border-color:#7c5ce0;color:#fff}
+#tttScore{display:flex;gap:10px}
+#tttScore div{min-width:78px;text-align:center;padding:9px;border-radius:14px;background:#8b5cf61c}
+#tttScore b{display:block;font-size:20px}#tttScore small{color:var(--muted);font-size:11px}
+#ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(100%,320px)}
+#ttt button{aspect-ratio:1;border:1px solid #a78bfa33;border-radius:22px;background:#8b5cf614;font-size:44px;font-weight:800}
+#ttt button.x{color:#a78bfa}#ttt button.o{color:#f472b6}
+#ttt button.win{background:linear-gradient(135deg,#8b5cf6,#ec4899);color:#fff}
+.ttt-wrap>.action-btn{width:min(100%,320px);padding:12px}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -3000,6 +3015,61 @@ async function showAnnouncement(){
 }
 const startBeforeAnn=startDm;
 startDm=async function(){await startBeforeAnn();showAnnouncement()};
+/* menu Chats di Setting dihapus */
+document.querySelector('.set-row[onclick="openChats()"]')?.remove();
+prefs.big=false;document.documentElement.classList.remove('bigtext');
+/* GAME: Tic Tac Toe, semuanya di perangkat (tanpa server) */
+const WIN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let board=Array(9).fill(''),turn='X',mode='easy',over=false,botTimer,score={X:0,O:0,D:0};
+try{Object.assign(score,JSON.parse(localStorage.getItem('nx_ttt')))}catch(e){}
+const winner=b=>WIN.find(l=>b[l[0]]&&l.every(i=>b[i]===b[l[0]]));
+function minimax(b,p){
+ const w=winner(b);if(w)return b[w[0]]==='O'?1:-1;
+ if(b.every(Boolean))return 0;
+ const r=[];
+ for(let i=0;i<9;i++)if(!b[i]){b[i]=p;r.push(minimax(b,p==='O'?'X':'O'));b[i]=''}
+ return p==='O'?Math.max(...r):Math.min(...r);
+}
+function botMove(){
+ const free=board.map((v,i)=>v?null:i).filter(i=>i!==null);
+ let pick=free[Math.floor(Math.random()*free.length)];
+ if(mode==='hard'){let best=-2;for(const i of free){board[i]='O';const v=minimax(board,'X');board[i]='';if(v>best){best=v;pick=i}}}
+ place(pick);
+}
+function place(i){
+ board[i]=turn;
+ const w=winner(board);
+ if(w||board.every(Boolean)){over=true;score[w?turn:'D']++;try{localStorage.setItem('nx_ttt',JSON.stringify(score))}catch(e){}}
+ else turn=turn==='X'?'O':'X';
+ drawGame();
+}
+function tap(i){
+ if(over||board[i]||(mode!=='two'&&turn==='O'))return;
+ place(i);
+ if(!over&&mode!=='two')botTimer=setTimeout(botMove,350);
+}
+function newRound(m){clearTimeout(botTimer);if(m)mode=m;board=Array(9).fill('');turn='X';over=false;drawGame()}
+function drawGame(){
+ const w=winner(board),two=mode==='two';
+ document.querySelectorAll('#ttt button').forEach((c,i)=>{c.textContent=board[i]==='X'?'✕':board[i]==='O'?'◯':'';c.className=(board[i]||'').toLowerCase()+(w?.includes(i)?' win':'')});
+ $('tttStatus').textContent=over?(w?(two?L('Pemain ','Player ')+turn+L(' menang!',' wins!'):turn==='X'?L('Kamu menang!','You win!'):L('Bot menang!','Bot wins!')):L('Seri!','Draw!')):two?L('Giliran ','Turn: ')+turn:turn==='X'?L('Giliranmu','Your turn'):L('Bot berpikir...','Bot is thinking...');
+ $('tttScore').innerHTML=[[two?'✕':L('Kamu','You'),score.X],[L('Seri','Draw'),score.D],[two?'◯':'Bot',score.O]].map(x=>'<div><b>'+Number(x[1])+'</b><small>'+x[0]+'</small></div>').join('');
+ document.querySelectorAll('.ttt-modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+}
+async function gameMusic(){
+ await loadSongs();
+ openPanel(L('Putar musik','Play music'),songs.length?'':L('Tambah lagu dulu di menu Music.','Add songs in Music first.'),songs.map(x=>act(escapeHtml(x.title),'closeModal();playSong('+x.id+')')).join(''));
+}
+(function buildGame(){
+ const icon=line('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.500 12.500h5M16 11h.01M18 14h.01"/>');
+ const go=()=>{switchPage('game');drawGame()};
+ [['.mobile-nav','<span>'+icon+'</span>Game',''],['.sidebar','<span class="nav-icon">'+icon+'</span><span class="nav-label">Game</span>','nav']].forEach(([where,html,cls])=>{
+  const b=document.createElement('button');b.className=cls;b.dataset.page='game';b.innerHTML=html;b.onclick=go;
+  document.querySelector(where+' [data-page="contacts"]').before(b);
+ });
+ ORDER.splice(ORDER.indexOf('contacts'),0,'game');
+ document.querySelector('section.page[data-page="settings"]').insertAdjacentHTML('beforebegin','<section class="page" data-page="game"><div class="page-heading"><h1>Game</h1><div class="small-muted">Tic Tac Toe</div></div><div class="page-content ttt-wrap"><div class="ttt-modes"><button data-mode="easy" onclick="newRound(\'easy\')">'+L('Bot santai','Easy bot')+'</button><button data-mode="hard" onclick="newRound(\'hard\')">'+L('Bot jago','Hard bot')+'</button><button data-mode="two" onclick="newRound(\'two\')">'+L('Berdua','2 players')+'</button></div><div id="tttScore"></div><strong id="tttStatus"></strong><div id="ttt">'+Array.from({length:9},(_,i)=>'<button onclick="tap('+i+')" aria-label="Kotak '+(i+1)+'"></button>').join('')+'</div><button class="action-btn primary" onclick="newRound()">↻ '+L('Main lagi','Play again')+'</button><button class="action-btn" onclick="gameMusic()">♫ '+L('Putar musik','Play music')+'</button></div></section>');
+})();
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -3007,7 +3077,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260018;
+const NEXORA_BUILD=202612260019;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
