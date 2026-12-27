@@ -748,6 +748,27 @@ html.light #typingBubble{background:#efedf6}
 .ttt-wrap>.action-btn{width:min(100%,320px);padding:12px}
 </style>
 <style>.push-info{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#0004;border-radius:12px;padding:10px;margin-top:10px}</style>
+<style>
+#hub{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+#hub[hidden],#tttView[hidden]{display:none}
+#hub button{border:1px solid #a78bfa33;border-radius:22px;background:#8b5cf61c;padding:18px 8px}
+#hub i{display:block;font-style:normal;font-size:34px}#hub strong{display:block;font-size:13px;margin-top:6px}#hub small{color:var(--muted);font-size:11px}
+#tttView{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+#arena{position:fixed;inset:0;z-index:28;background:#0f0d20;color:#fff;display:flex;flex-direction:column;touch-action:none;user-select:none}
+.ar-top{display:flex;align-items:center;gap:12px;padding:8px 12px}.ar-top button{background:none;border:0;color:#fff;font-size:22px}
+.ar-body{flex:1;min-height:0;display:grid;gap:4px;padding:4px;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.ar-body.n1{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ar-body.n2{grid-template-rows:1fr}
+.pl{min-width:0;min-height:0;overflow:hidden;border:2px solid var(--c);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;grid-row:1}
+.pl.p1{grid-column:2}.pl.p2{grid-column:1}.pl.p3{grid-column:1;grid-row:2}.pl.p4{grid-column:2;grid-row:2}
+.pl canvas{width:100%;height:100%}
+.pl b{font-size:25px}.pl>div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.pl button{border:0;border-radius:14px;background:var(--c);color:#17152b;font-weight:800;font-size:18px;min-width:52px;padding:12px 8px}
+.pl.bad{opacity:.4}.pl.go{background:#15803d}
+.mem{width:min(100%,380px);text-align:center;padding:8px}
+.mem div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.mem button{aspect-ratio:1;border:0;border-radius:16px;background:linear-gradient(135deg,#8b5cf6,#ec4899);font-size:30px}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -3098,6 +3119,175 @@ async function checkPush(){
  openPanel('Cek notifikasi','Screenshot jendela ini.','<pre class="push-info">'+escapeHtml(lines.join('\n'))+'</pre>');
 }
 document.querySelector('#notifRow').insertAdjacentHTML('afterend','<div class="set-row" onclick="checkPush()"><span class="set-icon">'+line('<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5M8 11l2 2 4-4"/>')+'</span><div class="set-text"><strong>Cek notifikasi</strong><small>Lihat status sambungan</small></div></div>');
+/* 6 GAME. Semua jalan di HP; hanya Tic Tac Toe online yang memakai realtime (tanpa database) */
+let stopGame=()=>{};
+const COL=['#a78bfa','#f472b6','#22d3ee','#fbbf24'];
+function arena(title,n){
+ closeArena();
+ const v=document.createElement('div');v.id='arena';
+ v.innerHTML='<div class="ar-top"><button onclick="closeArena()">←</button><strong>'+title+'</strong></div><div class="ar-body n'+n+'"></div>';
+ document.body.appendChild(v);return v.querySelector('.ar-body');
+}
+function closeArena(){stopGame();stopGame=()=>{};$('arena')?.remove()}
+function choosePlayers(title,fn){openPanel(title,L('Berapa pemain?','How many players?'),[2,3,4].map(n=>act(n+L(' pemain',' players'),'closeModal();'+fn+'('+n+')')).join(''))}
+function panels(body,n){return Array.from({length:n},(_,i)=>{const d=document.createElement('div');d.className='pl p'+(i+1);d.style.setProperty('--c',COL[i]);body.appendChild(d);return d})}
+/* 1. Terbang: game burung original ala Nexora */
+function flappy(n){
+ const body=arena(L('Nexora Terbang','Nexora Fly'),n),ps=panels(body,n);let raf=0,last=0,gaps=[];
+ const P=ps.map((el,i)=>{const c=document.createElement('canvas');el.appendChild(c);c.width=el.clientWidth;c.height=el.clientHeight;const p={c,g:c.getContext('2d'),i};c.onpointerdown=()=>{if(P.every(x=>x.dead))start();else if(!p.dead)p.v=-p.c.height*.85};return p});
+ const gap=k=>gaps[k]??(gaps[k]=.2+Math.random()*.6);
+ function start(){gaps=[];P.forEach(p=>Object.assign(p,{y:p.c.height/2,v:0,x:0,score:0,dead:false,go:false}))}
+ function frame(t){
+  const dt=Math.min(.033,(t-last)/1000||0);last=t;
+  for(const p of P){
+   const {g,c}=p,w=c.width,h=c.height,space=w*.75,hole=h*.34,bx=w*.25,r=Math.max(7,h*.03);
+   if(p.v)p.go=true;
+   if(!p.dead&&p.go){p.v+=h*2.4*dt;p.y+=p.v*dt;p.x+=w*.45*dt}
+   g.fillStyle='#17152b';g.fillRect(0,0,w,h);
+   for(let k=0;k<400;k++){
+    const x=w+k*space-p.x,cy=gap(k)*h;
+    if(x<-60)continue;if(x>w)break;
+    g.fillStyle=COL[p.i];g.fillRect(x,0,w*.14,cy-hole/2);g.fillRect(x,cy+hole/2,w*.14,h);
+    if(!p.dead&&bx+r>x&&bx-r<x+w*.14&&(p.y-r<cy-hole/2||p.y+r>cy+hole/2))p.dead=true;
+   }
+   p.score=Math.max(0,Math.floor((p.x+bx-w)/space)+1);
+   if(p.y>h-r||p.y<r)p.dead=true;
+   g.fillStyle='#fff';g.beginPath();g.arc(bx,Math.min(h-r,Math.max(r,p.y)),r,0,7);g.fill();
+   g.fillStyle='#17152b';g.fillRect(bx+r*.25,p.y-r*.4,r*.3,r*.3);
+   g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='center';
+   g.fillText('P'+(p.i+1)+' · '+p.score,w/2,22);
+   if(!p.go)g.fillText(L('Ketuk untuk terbang','Tap to fly'),w/2,h*.7);
+   if(p.dead)g.fillText(P.every(x=>x.dead)?L('Ketuk untuk ulang','Tap to restart'):L('Jatuh!','Crashed!'),w/2,h/2);
+  }
+  raf=requestAnimationFrame(frame);
+ }
+ start();raf=requestAnimationFrame(frame);stopGame=()=>cancelAnimationFrame(raf);
+}
+/* 2. Adu Hitung */
+function math(n){
+ const body=arena(L('Adu Hitung','Math Battle'),n),ps=panels(body,n),score=ps.map(()=>0);let timer;
+ function round(msg){
+  const op=['+','−','×'][Math.random()*3|0],a=2+(Math.random()*(op==='×'?8:30)|0),b=1+(Math.random()*(op==='×'?8:a)|0);
+  const ans=op==='+'?a+b:op==='−'?a-b:a*b,set=new Set([ans]);
+  while(set.size<3)set.add(ans+(Math.random()*11|0)-5);
+  const opts=[...set].sort(()=>Math.random()-.5);let done=false;
+  ps.forEach((el,i)=>{
+   el.innerHTML='<small>P'+(i+1)+' · '+score[i]+(msg?' · '+msg:'')+'</small><b>'+a+' '+op+' '+b+'</b><div>'+opts.map(o=>'<button>'+o+'</button>').join('')+'</div>';
+   let locked=false;
+   el.querySelectorAll('button').forEach(btn=>btn.onpointerdown=()=>{
+    if(done||locked)return;
+    if(Number(btn.textContent)!==ans){locked=true;el.classList.add('bad');return}
+    done=true;score[i]++;
+    ps.forEach(x=>x.classList.remove('bad'));
+    if(score[i]>=10){win(ps,i,()=>math(n));return}
+    timer=setTimeout(()=>round('P'+(i+1)+' ✓'),500);
+   });
+   el.classList.remove('bad');
+  });
+ }
+ round('');stopGame=()=>clearTimeout(timer);
+}
+function win(ps,i,again){ps.forEach((el,k)=>{el.innerHTML='<b>'+(k===i?'🏆 '+L('Menang!','Winner!'):L('Kalah','Lost'))+'</b><button>'+L('Main lagi','Again')+'</button>';el.querySelector('button').onclick=again})}
+/* 3. Refleks: ketuk saat hijau */
+function reflex(n){
+ const body=arena(L('Adu Refleks','Reflex Duel'),n),ps=panels(body,n),score=ps.map(()=>0);let timer,green=false,done=false;
+ const draw=text=>ps.forEach((el,i)=>el.innerHTML='<small>P'+(i+1)+' · '+score[i]+'</small><b>'+text+'</b>');
+ function round(){green=false;done=false;ps.forEach(x=>x.classList.remove('go'));draw(L('Tunggu...','Wait...'));timer=setTimeout(()=>{green=true;ps.forEach(x=>x.classList.add('go'));draw(L('KETUK!','TAP!'))},1500+Math.random()*3000)}
+ ps.forEach((el,i)=>el.onpointerdown=()=>{
+  if(done)return;
+  if(!green){score[i]=Math.max(0,score[i]-1);el.querySelector('b').textContent=L('Terlalu cepat −1','Too soon −1');return}
+  done=true;score[i]++;
+  if(score[i]>=5){done=true;setTimeout(()=>win(ps,i,()=>reflex(n)),300);return}
+  draw('P'+(i+1)+' ✓');timer=setTimeout(round,1000);
+ });
+ round();stopGame=()=>clearTimeout(timer);
+}
+/* 4. Cocokkan Kartu (bergiliran) */
+function memo(n){
+ const body=arena(L('Cocokkan Kartu','Memory Match'),1),score=Array(n).fill(0);let turn=0,open=[],timer;
+ const cards=['🌙','⭐','🔥','🍀','💎','🎧','🚀','🌈'].flatMap(x=>[x,x]).sort(()=>Math.random()-.5);
+ body.innerHTML='<div class="mem"><strong></strong><div>'+cards.map(()=>'<button></button>').join('')+'</div></div>';
+ const head=body.querySelector('strong'),btns=[...body.querySelectorAll('button')];
+ const info=end=>head.textContent=score.map((s,i)=>'P'+(i+1)+': '+s).join('   ')+(end?' · 🏆 P'+(score.indexOf(Math.max(...score))+1):' · '+L('Giliran P','Turn P')+(turn+1));
+ btns.forEach((b,i)=>b.onclick=()=>{
+  if(open.length>1||b.textContent)return;
+  b.textContent=cards[i];open.push(i);
+  if(open.length<2)return;
+  const [x,y]=open;
+  if(cards[x]===cards[y]){score[turn]++;open=[];info(btns.every(k=>k.textContent))}
+  else timer=setTimeout(()=>{btns[x].textContent=btns[y].textContent='';open=[];turn=(turn+1)%n;info()},800);
+ });
+ info();stopGame=()=>clearTimeout(timer);
+}
+/* 5. Ular */
+function snake(){
+ const body=arena(L('Ular Nexora','Nexora Snake'),1),c=document.createElement('canvas'),N=16;body.appendChild(c);
+ c.width=c.height=Math.min(body.clientWidth,body.clientHeight)-16;
+ const g=c.getContext('2d'),s=c.width/N;let tail,dir,next,food,timer,dead;
+ const spot=()=>{let p;do p=[Math.random()*N|0,Math.random()*N|0];while(tail.some(t=>t[0]===p[0]&&t[1]===p[1]));return p};
+ function start(){tail=[[8,8],[7,8]];dir=next=[1,0];dead=false;food=spot();clearInterval(timer);timer=setInterval(step,150)}
+ function step(){
+  dir=next;const h=[tail[0][0]+dir[0],tail[0][1]+dir[1]];
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||tail.some(t=>t[0]===h[0]&&t[1]===h[1])){dead=true;clearInterval(timer)}
+  else{tail.unshift(h);if(h[0]===food[0]&&h[1]===food[1])food=spot();else tail.pop()}
+  g.fillStyle='#17152b';g.fillRect(0,0,c.width,c.width);
+  g.fillStyle='#f472b6';g.fillRect(food[0]*s+2,food[1]*s+2,s-4,s-4);
+  g.fillStyle='#a78bfa';tail.forEach(t=>g.fillRect(t[0]*s+1,t[1]*s+1,s-2,s-2));
+  g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='left';g.fillText(L('Skor ','Score ')+(tail.length-2),8,20);
+  if(dead){g.textAlign='center';g.fillText(L('Ketuk untuk ulang','Tap to restart'),c.width/2,c.width/2)}
+ }
+ let from;
+ body.onpointerdown=e=>{from=[e.clientX,e.clientY];if(dead)start()};
+ body.onpointerup=e=>{if(!from)return;const x=e.clientX-from[0],y=e.clientY-from[1];if(Math.max(Math.abs(x),Math.abs(y))<20)return;const d=Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];if(d[0]!==-dir[0]||d[1]!==-dir[1])next=d};
+ start();stopGame=()=>clearInterval(timer);
+}
+/* 6. Tic Tac Toe online beda HP */
+let room=null,mySide='';
+function leaveRoom(){if(room){sb.removeChannel(room);room=null;mySide=''}}
+const say=(event,payload)=>room?.send({type:'broadcast',event,payload});
+function onlineMenu(){openPanel(L('Main beda HP','Play online'),L('Satu orang buat ruang, temannya masukkan kodenya.','One creates a room, the friend enters the code.'),act(L('Buat ruang','Create room'),'joinRoom(true)')+'<input id="roomCode" inputmode="numeric" maxlength="6" placeholder="'+L('Kode ruang','Room code')+'">'+act(L('Gabung','Join'),'joinRoom(false)'))}
+function joinRoom(host){
+ const code=host?String(100000+(crypto.getRandomValues(new Uint32Array(1))[0]%900000)):$('roomCode').value.trim();
+ if(!/^\d{6}$/.test(code)){toast(L('Kode 6 angka','6-digit code'));return}
+ leaveRoom();closeModal();newRound('net');mySide=host?'X':'O';
+ let joined=false;
+ room=sb.channel('ttt:'+code)
+  .on('broadcast',{event:'hello'},()=>{if(host){newRound('net');say('start',{});$('tttRoom').textContent=L('Teman masuk. Kamu ✕','Friend joined. You are ✕');joined=true}})
+  .on('broadcast',{event:'start'},()=>{newRound('net');joined=true;$('tttRoom').textContent=L('Terhubung. Kamu ','Connected. You are ')+(mySide==='X'?'✕':'◯')})
+  .on('broadcast',{event:'move'},({payload})=>{const i=payload?.i;if(!over&&turn!==mySide&&board[i]==='')place(i)})
+  .subscribe(status=>{if(status==='SUBSCRIBED'&&!host){say('hello',{});setTimeout(()=>{if(!joined&&room)$('tttRoom').textContent=L('Ruang tidak ditemukan','Room not found')},5000)}});
+ $('tttRoom').textContent=host?L('Kode ruang: ','Room code: ')+code+L(' · menunggu teman...',' · waiting...'):L('Menghubungkan...','Connecting...');
+}
+const localTap=tap;
+tap=function(i){
+ if(mode!=='net'){localTap(i);return}
+ if(over||board[i]||turn!==mySide)return;
+ say('move',{i});place(i);
+};
+const localRound=newRound;
+newRound=function(m){
+ if(m&&m!=='net'){leaveRoom();$('tttRoom').textContent=''}
+ localRound(m);
+};
+const localDraw=drawGame;
+drawGame=function(){
+ localDraw();if(mode!=='net')return;
+ const w=winner(board);
+ $('tttStatus').textContent=over?(w?(turn===mySide?L('Kamu menang!','You win!'):L('Temanmu menang!','Friend wins!')):L('Seri!','Draw!')):turn===mySide?L('Giliranmu','Your turn'):L('Giliran temanmu',"Friend's turn");
+};
+(function buildHub(){
+ const wrap=document.querySelector('.ttt-wrap');
+ const ttt=document.createElement('div');ttt.id='tttView';ttt.hidden=true;ttt.append(...wrap.children);
+ ttt.querySelector('.ttt-modes').insertAdjacentHTML('beforeend','<button data-mode="net" onclick="onlineMenu()">'+L('Beda HP','Online')+'</button>');
+ ttt.querySelector('#tttStatus').insertAdjacentHTML('beforebegin','<small id="tttRoom"></small>');
+ // tombol Main lagi di mode online memulai ulang di kedua HP
+ ttt.querySelector('.action-btn.primary').onclick=()=>{newRound();if(mode==='net')say('start',{})};
+ ttt.insertAdjacentHTML('afterbegin','<button class="action-btn" onclick="leaveRoom();newRound(\'easy\');$(\'tttView\').hidden=true;$(\'hub\').hidden=false">← '+L('Semua game','All games')+'</button>');
+ const card=(i,t,s,a)=>'<button onclick="'+a+'"><i>'+i+'</i><strong>'+t+'</strong><small>'+s+'</small></button>';
+ wrap.insertAdjacentHTML('afterbegin','<div id="hub">'+card('⭕','Tic Tac Toe',L('Bot, berdua, beda HP','Bot, local, online'),"$('hub').hidden=true;$('tttView').hidden=false;drawGame()")+card('🐤',L('Nexora Terbang','Nexora Fly'),'2–4P',"choosePlayers('Nexora','flappy')")+card('➗',L('Adu Hitung','Math Battle'),'2–4P',"choosePlayers('Math','math')")+card('⚡',L('Adu Refleks','Reflex Duel'),'2–4P',"choosePlayers('Reflex','reflex')")+card('🃏',L('Cocokkan Kartu','Memory Match'),'2–4P',"choosePlayers('Memory','memo')")+card('🐍',L('Ular Nexora','Nexora Snake'),'1P','snake()')+'</div>');
+ wrap.appendChild(ttt);
+ document.querySelector('[data-page="game"] .small-muted').textContent=L('6 game seru','6 games');
+})();
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -3105,7 +3295,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260020;
+const NEXORA_BUILD=202612260021;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
