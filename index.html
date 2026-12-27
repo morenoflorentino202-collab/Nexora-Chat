@@ -2771,6 +2771,17 @@ const plainShowDm=showDm;
 showDm=function(p){plainShowDm(p);joinTyping()};
 const plainOpenGroup=openGroup;
 openGroup=function(id){plainOpenGroup(id);joinTyping()};
+/* Notifikasi push: hanya aktif di dalam APK Median */
+const pushBridge=()=>window.median?.onesignal;
+function sendPush(body){sb.functions.invoke('nexora-push',{body}).catch(()=>{})}
+const plainPost=postMsg;
+postMsg=async function(to,fields){const ok=await plainPost(to,fields);if(ok)sendPush({to});return ok};
+const plainGroupPost=postGroup;
+postGroup=async function(id,fields){const ok=await plainGroupPost(id,fields);if(ok)sendPush({group:id});return ok};
+const plainStartDm=startDm;
+startDm=async function(){await plainStartDm();try{await pushBridge()?.login(me)}catch(e){}};
+const logoutBeforePush=logoutNexora;
+logoutNexora=async function(){try{await pushBridge()?.logout()}catch(e){}logoutBeforePush()};
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -2778,7 +2789,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260014;
+const NEXORA_BUILD=202612260015;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
