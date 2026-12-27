@@ -810,6 +810,30 @@ html.light .mobile-chat-list .search{background:#efedf6}
 #vnBar{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;background:#2a2450;color:#fff}
 #vnBar span{color:#fb7185}#vnBar b{color:#fff}#vnBar button{border:0;border-radius:12px;padding:8px 14px;background:#ffffff1a;color:#fff}
 </style>
+<style>
+#mobileChatList .topline{gap:8px}#mobileChatList .topline>div:first-child{margin-right:auto}
+.pt-head{flex-shrink:0;border:0;border-radius:15px;padding:11px 13px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(110deg,#8b5cf6,#ec4899);box-shadow:0 6px 18px #ec489944}
+.ar-body.n1 .lobby{width:100%;max-width:430px;overflow:auto;padding:12px}
+.lb-copy{border:0;background:#ffffff14;color:#fff;border-radius:12px;padding:7px 14px;font-size:12px}
+.lb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.lb-card{min-width:0;padding:14px 8px;border-radius:22px;border:2px solid var(--c,#ffffff22);background:#ffffff0d}
+.lb-card.ready{background:linear-gradient(160deg,#8b5cf655,#22c55e33);box-shadow:0 0 20px #22c55e44}
+.lb-card.empty{border-style:dashed;opacity:.5}
+.lb-card>span{width:62px;height:62px;margin:0 auto 8px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:24px;font-weight:800;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+.lb-card img,.cam-row img{width:100%;height:100%;object-fit:cover}
+.lobby .lb-card b{display:block;font-size:14px;letter-spacing:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-card small{font-size:11px;color:#c9c5e6}
+.lb-ready{display:block;width:100%;padding:15px;margin-bottom:9px;border:0;border-radius:18px;font-weight:800;color:#fff;background:#7c5ce0}
+.lb-ready.on{background:#16a34a}
+.ar-body.n1>#netScore{flex-shrink:0;width:100%}
+.cam-row{display:flex;gap:5px;width:100%;height:28%;flex-shrink:0}
+.cam-row>div{position:relative;flex:1;min-width:0;border:2px solid var(--c);border-radius:14px;overflow:hidden}
+.cam-row canvas,.cam-me canvas{position:absolute;inset:0;width:100%;height:100%}
+.cam-row small{position:absolute;left:4px;right:4px;bottom:4px;display:flex;align-items:center;gap:5px;background:#000a;border-radius:10px;padding:2px 5px;font-size:10px}
+.cam-row small>img{width:16px;height:16px;border-radius:50%}
+.cam-row em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam-me{position:relative;flex:1;min-height:0;width:100%;border:3px solid var(--c);border-radius:20px;overflow:hidden}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -3189,8 +3213,8 @@ function flappy(n){
    for(let k=0;k<400;k++){
     const x=w*.62+k*space-p.x,cy=(k?gap(k):.68)*h;
     if(x<-w*.25)continue;if(x>w)break;
-    g.fillStyle=COL[p.i];g.fillRect(x,0,w*.22,cy-hole/2);g.fillRect(x,cy+hole/2,w*.22,h);
-    if(!p.dead&&bx+r>x&&bx-r<x+w*.22&&(p.y-r<cy-hole/2||p.y+r>cy+hole/2))p.dead=true;
+    g.fillStyle=COL[p.i];g.fillRect(x,0,w*.13,cy-hole/2);g.fillRect(x,cy+hole/2,w*.13,h);
+    if(!p.dead&&bx+r>x&&bx-r<x+w*.13&&(p.y-r<cy-hole/2||p.y+r>cy+hole/2))p.dead=true;
    }
    p.score=Math.max(0,Math.floor((p.x+bx-w*.84)/space)+1);
    if(p.y>h-r||p.y<r)p.dead=true;
@@ -3368,7 +3392,7 @@ function handle(t,d){
  else if(t==='start'){if(!d.ids.includes(net.id))return;Object.assign(net,{ids:d.ids,seed:d.seed,playing:true,no:d.ids.indexOf(net.id),score:d.ids.map(()=>0),done:{},round:0});play()}
  else net.on?.(t,d);
 }
-const names=()=>net.score.map((s,i)=>(i===net.no?L('Kamu','You'):'P'+(i+1))+': '+s).join('  ·  ');
+const names=()=>net.score.map((s,i)=>(i===net.no?L('Kamu','You'):net.players?.find(p=>p.id===net.ids[i])?.name||'P'+(i+1))+': '+s).join('  ·  ');
 const board2=text=>{const e=$('netScore');if(e)e.textContent=names()+(text?'  —  '+text:'')};
 function finish(){
  const best=Math.max(...net.score),who=net.score.map((s,i)=>s===best?i:-1).filter(i=>i>=0);
@@ -3563,6 +3587,101 @@ recordVoice=async function(){
   toast(e.name==='NotAllowedError'?L('Izin mikrofon ditolak. Aktifkan izin Mikrofon untuk Nexora di pengaturan HP.','Microphone permission denied. Allow it in phone settings.'):'Mikrofon: '+(e.name||e.message));
  }
 };
+/* LOBBY: nama, foto, dan semua harus Ready */
+const okPic=u=>typeof u==='string'&&u.startsWith('https://cogczsmwbczvuihrthxi.supabase.co/');
+const myCard=()=>({id:net.id,name:String(data.name||'Player').slice(0,24),avatar:data.avatar||'',ready:!!net.ready});
+const face2=p=>okPic(p?.avatar)?'<img alt="" src="'+escapeHtml(p.avatar)+'">':escapeHtml(String(p?.name||'?').charAt(0).toUpperCase());
+lobby=function(){
+ const body=arena(GAMES[net.game],1);backLeaves();
+ net.players=net.players||[];if(net.host&&!net.players.length)net.players=[myCard()];
+ const list=net.players,me2=list.find(p=>p.id===net.id),all=list.length>1&&list.every(p=>p.ready);
+ const slots=Array.from({length:4},(_,i)=>{const p=list[i];return p?'<div class="lb-card'+(p.ready?' ready':'')+'" style="--c:'+COL[i]+'"><span>'+face2(p)+'</span><b>'+escapeHtml(String(p.name))+'</b><small>'+(p.ready?'✓ READY':L('Belum siap','Not ready'))+(i===0?' · HOST':'')+'</small></div>':'<div class="lb-card empty"><span>＋</span><small>'+L('Menunggu...','Waiting...')+'</small></div>'}).join('');
+ body.innerHTML='<div class="lobby"><small>'+L('KODE RUANG','ROOM CODE')+'</small><b>'+net.code+'</b><button class="lb-copy" onclick="navigator.clipboard?.writeText(net.code).then(()=>toast(L(\'Kode disalin\',\'Code copied\')))">⧉ '+L('Salin kode','Copy code')+'</button><div class="lb-grid">'+slots+'</div><button class="lb-ready'+(me2?.ready?' on':'')+'" '+(me2?'':'disabled')+' onclick="setReady()">'+(me2?.ready?'✓ '+L('Siap! (ketuk untuk batal)','Ready! (tap to cancel)'):L('SAYA SIAP','I AM READY'))+'</button>'+(net.host?'<button class="action-btn primary" '+(all?'':'disabled')+' onclick="startNet()">▶ '+L('Mulai','Start')+'</button>':'')+'<p>'+(all?L('Semua siap!','Everyone is ready!'):L('Semua pemain harus Ready','All players must be ready'))+'</p></div>';
+};
+const share=()=>{net.ids=net.players.map(p=>p.id);send('lobby',{ids:net.ids,players:net.players});lobby()};
+function setReady(){net.ready=!net.ready;if(net.host){net.players[0]=myCard();share()}else send('me',myCard())}
+const oldHandle=handle;
+handle=function(t,d){
+ if(t==='join'){if(net.host&&!net.playing){net.players=net.players||[myCard()];send('lobby',{ids:net.players.map(p=>p.id),players:net.players,hello:d.id})}return}
+ if(t==='me'){
+  if(!net.host||net.playing)return;
+  const i=net.players.findIndex(p=>p.id===d.id),card={id:String(d.id),name:String(d.name).slice(0,24),avatar:okPic(d.avatar)?d.avatar:'',ready:!!d.ready};
+  if(i<0){if(net.players.length>=4)return;net.players.push(card)}else net.players[i]=card;
+  share();return;
+ }
+ if(t==='lobby'){
+  if(net.playing||net.host)return;
+  net.players=d.players;net.ids=d.ids;
+  if(!d.ids.includes(net.id)){if(d.ids.length>=4)toast(L('Ruang penuh','Room is full'));else send('me',myCard())}
+  lobby();return;
+ }
+ if(t==='leave'){if(net.host&&!net.playing){net.players=net.players.filter(p=>p.id!==d.id);share()}return}
+ if(t==='start'&&net.players)net.ready=false;
+ oldHandle(t,d);
+};
+startNet=function(){if(net?.host&&net.players?.length>1&&net.players.every(p=>p.ready)){const ids=net.players.map(p=>p.id);net.players.forEach(p=>p.ready=false);emit('start',{ids,seed:crypto.getRandomValues(new Uint32Array(1))[0]|0})}};
+const oldLeave=leaveNet;
+leaveNet=function(){if(net&&!net.host&&!net.playing)send('leave',{id:net.id});oldLeave()};
+/* NEXORA FLY online: kameraku besar di bawah, kamera lawan kecil di atas */
+const oldPlay=play;
+play=function(){
+ if(net.game!=='flappy'){oldPlay();return}
+ const mine=net,rand=rng(net.seed),gaps=[.66],body=arena(GAMES.flappy,1);backLeaves();
+ const gap=k=>{while(gaps.length<=k)gaps.push(.25+rand()*.5);return gaps[k]};
+ const others=net.ids.map((id,i)=>i).filter(i=>i!==net.no),who=i=>net.players?.find(p=>p.id===net.ids[i])||{name:'P'+(i+1)};
+ body.innerHTML='<div id="netScore"></div><div class="cam-row">'+others.map(i=>'<div style="--c:'+COL[i]+'"><canvas></canvas><small>'+face2(who(i))+'<em>'+escapeHtml(String(who(i).name))+'</em></small></div>').join('')+'</div><div class="cam-me" style="--c:'+COL[net.no]+'"><canvas></canvas></div>';
+ const fit=c=>{c.width=c.clientWidth;c.height=c.clientHeight;return c};
+ const views=others.map((no,k)=>({no,c:fit(body.querySelectorAll('.cam-row canvas')[k])})),c=fit(body.querySelector('.cam-me canvas'));
+ const self={x:0,y:.5,v:0,dead:false,go:false,score:0},seen={};
+ const startAt=performance.now()+3000;let raf=0,last=performance.now(),sentAt=0,ended=false;
+ c.onpointerdown=()=>{if(self.dead||performance.now()<startAt)return;self.go=true;self.v=-.72};
+ net.on=(t,d)=>{
+  if(t==='pos'){seen[d.no]={...d,tx:d.x,ty:d.y,x:seen[d.no]?.x??d.x,y:seen[d.no]?.y??d.y}}
+  else if(t==='score'){net.score[d.no]=d.s;if(d.end)net.done[d.no]=1;board2();if(Object.keys(net.done).length===net.ids.length)finish()}
+ };
+ function draw(cv,p,color,big){
+  const g=cv.getContext('2d'),w=cv.width,h=cv.height;
+  g.fillStyle='#17152b';g.fillRect(0,0,w,h);
+  for(let k=Math.max(0,Math.floor((p.x-1)/.75));;k++){
+   const x=(.62+k*.75-p.x)*w,cy=gap(k)*h,hole=h*.36,pw=w*.13;
+   if(x>w)break;
+   g.fillStyle=color;g.fillRect(x,0,pw,cy-hole/2);g.fillRect(x,cy+hole/2,pw,h);
+   g.fillRect(x-pw*.12,cy-hole/2-8,pw*1.24,8);g.fillRect(x-pw*.12,cy+hole/2,pw*1.24,8);
+  }
+  const r=Math.max(5,h*.024),bx=w*.25,by=Math.min(h-r,Math.max(r,p.y*h));
+  g.fillStyle=p.dead?'#6b6885':'#fff';g.beginPath();g.arc(bx,by,r,0,7);g.fill();
+  g.fillStyle='#17152b';g.fillRect(bx+r*.2,by-r*.45,r*.32,r*.32);
+  g.fillStyle='#fff';g.textAlign='center';g.font='bold '+(big?34:14)+'px sans-serif';g.fillText(p.score||0,w/2,big?48:20);
+  if(p.dead){g.font='bold '+(big?18:11)+'px sans-serif';g.fillText(L('Jatuh!','Crashed!'),w/2,h/2)}
+ }
+ function frame(t){
+  if(net!==mine||!c.isConnected)return;
+  const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;
+  if(!self.dead&&self.go){
+   self.v+=2*dt;self.y+=self.v*dt;self.x+=.4*dt;
+   const h=c.height,w=c.width,r=Math.max(5,h*.024),rx=r/w,ry=r/h;
+   const k=Math.max(0,Math.round((self.x+.25-.685)/.75)),px=.62+k*.75-self.x;
+   if(self.y<ry||self.y>1-ry||(.25+rx>px&&.25-rx<px+.13&&(self.y-ry<gap(k)-.18||self.y+ry>gap(k)+.18)))self.dead=true;
+   self.score=Math.max(0,Math.floor((self.x+.25-.75)/.75)+1);
+  }
+  if(t-sentAt>150){sentAt=t;send('pos',{no:net.no,x:self.x,y:self.y,dead:self.dead,score:self.score})}
+  if(self.dead&&!ended){ended=true;emit('score',{no:net.no,s:self.score,end:true})}
+  draw(c,self,COL[net.no],true);
+  for(const v of views){
+   const p=seen[v.no]||{x:0,y:.5,tx:0,ty:.5};
+   const a=Math.min(1,dt*12);p.x+=(p.tx-p.x)*a;p.y+=(p.ty-p.y)*a;
+   draw(v.c,p,COL[v.no],false);
+  }
+  const left=Math.ceil((startAt-t)/1000);
+  if(left>0||!self.go){const g=c.getContext('2d');g.fillStyle='#fff';g.textAlign='center';g.font='bold '+(left>0?64:18)+'px sans-serif';g.fillText(left>0?left:L('Ketuk untuk terbang!','Tap to fly!'),c.width/2,c.height*.45)}
+  raf=requestAnimationFrame(frame);
+ }
+ board2();raf=requestAnimationFrame(frame);
+ stopGame=()=>cancelAnimationFrame(raf);
+};
+/* tombol Search Partner di samping judul */
+document.querySelector('#mobileChatItems').parentElement.querySelectorAll(':scope>.pt-open').forEach(b=>b.remove());
+document.querySelector('#mobileChatList .topline .round-btn').insertAdjacentHTML('beforebegin','<button class="pt-head" onclick="openPartner()">🔎 Search Partner</button>');
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -3570,7 +3689,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260024;
+const NEXORA_BUILD=202612260025;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
