@@ -769,6 +769,31 @@ html.light #typingBubble{background:#efedf6}
 .mem div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
 .mem button{aspect-ratio:1;border:0;border-radius:16px;background:linear-gradient(135deg,#8b5cf6,#ec4899);font-size:30px}
 </style>
+<style>
+.ar-body.n1>.pl{width:100%;flex:1}.pl.solo{--c:#a78bfa;max-width:420px;max-height:420px}
+#netScore{text-align:center;font-size:13px;padding:6px 10px}
+#netAgain{margin:0 16px 6px;padding:11px}
+.lobby{text-align:center;padding:20px}.lobby b{display:block;font-size:46px;letter-spacing:8px;margin:8px 0}
+.lobby .action-btn{min-width:200px;padding:13px}
+</style>
+<style>
+.gc-head{grid-column:1/-1;display:flex;align-items:center;gap:13px;padding:14px 2px 4px}
+.gc-head>span{width:56px;height:56px;border-radius:19px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,#6d72ff,#8b3df0)}
+.gc-head b{display:block;font:800 22px Outfit,sans-serif}.gc-head small{color:var(--muted);font-size:12px}
+#hub button{position:relative;min-height:168px;text-align:left;border:0;border-radius:26px;padding:15px 14px;color:#fff;overflow:hidden;box-shadow:0 8px 20px #0006}
+#hub .gc-tag{display:block;font-size:9.5px;letter-spacing:1px;font-weight:800;opacity:.8}
+#hub button strong{font:800 17px Outfit,sans-serif;margin-top:5px;text-shadow:0 2px 6px #0006}
+#hub button i{position:absolute;right:10px;bottom:12px;font-size:46px;filter:drop-shadow(0 8px 8px #0007);transform:rotate(-8deg)}
+#hub button small{position:absolute;left:12px;bottom:13px;color:#fff;background:#0004;border-radius:12px;padding:4px 10px;max-width:55%}
+.mobile-chat-list .search{border-radius:30px;padding:13px 17px;border:0;background:#24243a}
+.filter{font-size:12px;padding:8px 15px}
+.chat-item{padding:11px 8px}.chat-item .chat-avatar,.chat-item .dm-pic{width:54px;height:54px}
+.chat-title{font-size:15px}.chat-preview{font-size:13px}.chat-time{font-size:11px}
+.unread-row .chat-time{color:#a78bfa;font-weight:800}
+.unread-row .unread{min-width:21px;text-align:center;font-size:11px;background:#8b5cf6;color:#fff}
+.tick{color:var(--muted);font-weight:700;letter-spacing:-3px;margin-right:4px}.tick.read{color:#53d5fd}
+html.light .mobile-chat-list .search{background:#efedf6}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -3131,11 +3156,12 @@ function arena(title,n){
 function closeArena(){stopGame();stopGame=()=>{};$('arena')?.remove()}
 function choosePlayers(title,fn){openPanel(title,L('Berapa pemain?','How many players?'),[2,3,4].map(n=>act(n+L(' pemain',' players'),'closeModal();'+fn+'('+n+')')).join(''))}
 function panels(body,n){return Array.from({length:n},(_,i)=>{const d=document.createElement('div');d.className='pl p'+(i+1);d.style.setProperty('--c',COL[i]);body.appendChild(d);return d})}
+let hook=null;
 /* 1. Terbang: game burung original ala Nexora */
 function flappy(n){
  const body=arena(L('Nexora Terbang','Nexora Fly'),n),ps=panels(body,n);let raf=0,last=0,gaps=[];
- const P=ps.map((el,i)=>{const c=document.createElement('canvas');el.appendChild(c);c.width=el.clientWidth;c.height=el.clientHeight;const p={c,g:c.getContext('2d'),i};c.onpointerdown=()=>{if(P.every(x=>x.dead))start();else if(!p.dead)p.v=-p.c.height*.85};return p});
- const gap=k=>gaps[k]??(gaps[k]=.2+Math.random()*.6);
+ const P=ps.map((el,i)=>{const c=document.createElement('canvas');el.appendChild(c);c.width=el.clientWidth;c.height=el.clientHeight;const p={c,g:c.getContext('2d'),i};c.onpointerdown=()=>{if(P.every(x=>x.dead)){if(!hook)start()}else if(!p.dead)p.v=-p.c.height*.85};return p});
+ const gap=k=>gaps[k]??(gaps[k]=.2+(hook?hook.rand(k):Math.random())*.6);
  function start(){gaps=[];P.forEach(p=>Object.assign(p,{y:p.c.height/2,v:0,x:0,score:0,dead:false,go:false}))}
  function frame(t){
   const dt=Math.min(.033,(t-last)/1000||0);last=t;
@@ -3159,6 +3185,7 @@ function flappy(n){
    if(!p.go)g.fillText(L('Ketuk untuk terbang','Tap to fly'),w/2,h*.7);
    if(p.dead)g.fillText(P.every(x=>x.dead)?L('Ketuk untuk ulang','Tap to restart'):L('Jatuh!','Crashed!'),w/2,h/2);
   }
+  if(hook)hook.report(P[0].score,P[0].dead);
   raf=requestAnimationFrame(frame);
  }
  start();raf=requestAnimationFrame(frame);stopGame=()=>cancelAnimationFrame(raf);
@@ -3223,8 +3250,8 @@ function memo(n){
 function snake(){
  const body=arena(L('Ular Nexora','Nexora Snake'),1),c=document.createElement('canvas'),N=16;body.appendChild(c);
  c.width=c.height=Math.min(body.clientWidth,body.clientHeight)-16;
- const g=c.getContext('2d'),s=c.width/N;let tail,dir,next,food,timer,dead;
- const spot=()=>{let p;do p=[Math.random()*N|0,Math.random()*N|0];while(tail.some(t=>t[0]===p[0]&&t[1]===p[1]));return p};
+ const g=c.getContext('2d'),s=c.width/N;let seq=0,tail,dir,next,food,timer,dead;
+ const spot=()=>{let p;do p=[(hook?hook.rand(seq++):Math.random())*N|0,(hook?hook.rand(seq++):Math.random())*N|0];while(tail.some(t=>t[0]===p[0]&&t[1]===p[1]));return p};
  function start(){tail=[[8,8],[7,8]];dir=next=[1,0];dead=false;food=spot();clearInterval(timer);timer=setInterval(step,150)}
  function step(){
   dir=next;const h=[tail[0][0]+dir[0],tail[0][1]+dir[1]];
@@ -3234,10 +3261,11 @@ function snake(){
   g.fillStyle='#f472b6';g.fillRect(food[0]*s+2,food[1]*s+2,s-4,s-4);
   g.fillStyle='#a78bfa';tail.forEach(t=>g.fillRect(t[0]*s+1,t[1]*s+1,s-2,s-2));
   g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='left';g.fillText(L('Skor ','Score ')+(tail.length-2),8,20);
-  if(dead){g.textAlign='center';g.fillText(L('Ketuk untuk ulang','Tap to restart'),c.width/2,c.width/2)}
+  if(hook)hook.report(tail.length-2,dead);
+  if(dead&&!hook){g.textAlign='center';g.fillText(L('Ketuk untuk ulang','Tap to restart'),c.width/2,c.width/2)}
  }
  let from;
- body.onpointerdown=e=>{from=[e.clientX,e.clientY];if(dead)start()};
+ body.onpointerdown=e=>{from=[e.clientX,e.clientY];if(dead&&!hook)start()};
  body.onpointerup=e=>{if(!from)return;const x=e.clientX-from[0],y=e.clientY-from[1];if(Math.max(Math.abs(x),Math.abs(y))<20)return;const d=Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];if(d[0]!==-dir[0]||d[1]!==-dir[1])next=d};
  start();stopGame=()=>clearInterval(timer);
 }
@@ -3288,6 +3316,170 @@ drawGame=function(){
  wrap.appendChild(ttt);
  document.querySelector('[data-page="game"] .small-muted').textContent=L('6 game seru','6 games');
 })();
+/* GAME BEDA HP: hanya realtime, tidak menyimpan apa pun di database */
+let net=null;
+const GAMES={flappy:'Nexora Terbang',math:'Adu Hitung',reflex:'Adu Refleks',memo:'Cocokkan Kartu',snake:'Ular Nexora'};
+const rng=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+function netMenu(game){openPanel(GAMES[game]+' · '+L('Beda HP','Online'),L('2 sampai 4 pemain. Satu membuat ruang, lainnya memasukkan kode.','2 to 4 players. One creates a room, others enter the code.'),act(L('Buat ruang','Create room'),"netJoin('"+game+"',true)")+'<input id="netCode" inputmode="numeric" maxlength="6" placeholder="'+L('Kode ruang','Room code')+'">'+act(L('Gabung','Join'),"netJoin('"+game+"',false)"))}
+function leaveNet(){if(net){clearTimeout(net.timer);sb.removeChannel(net.ch);net=null}hook=null}
+function netJoin(game,host){
+ const code=host?String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000):$('netCode').value.trim();
+ if(!/^\d{6}$/.test(code)){toast(L('Kode 6 angka','6-digit code'));return}
+ leaveNet();closeModal();
+ net={game,host,code,id:crypto.randomUUID(),ids:[]};
+ if(host)net.ids=[net.id];
+ const me2=net;
+ net.ch=sb.channel('game:'+game+':'+code).on('broadcast',{event:'g'},({payload})=>{if(net===me2&&payload)handle(payload.t,payload.d||{})}).subscribe(s=>{
+  if(s!=='SUBSCRIBED'||net!==me2||host)return;
+  send('join',{id:net.id});net.timer=setTimeout(()=>{if(net===me2&&!net.ids.length)toast(L('Ruang tidak ditemukan','Room not found'))},5000);
+ });
+ lobby();
+}
+const send=(t,d)=>net?.ch.send({type:'broadcast',event:'g',payload:{t,d}});
+const emit=(t,d)=>{send(t,d);handle(t,d)};
+function lobby(){
+ const body=arena(GAMES[net.game],1);backLeaves();
+ body.innerHTML='<div class="lobby"><small>'+L('KODE RUANG','ROOM CODE')+'</small><b>'+net.code+'</b><p>'+net.ids.length+'/4 '+L('pemain','players')+'</p>'+(net.host?'<button class="action-btn primary" '+(net.ids.length<2?'disabled':'')+' onclick="startNet()">'+L('Mulai','Start')+'</button>':'<p>'+L('Menunggu pembuat ruang memulai...','Waiting for the host...')+'</p>')+'</div>';
+}
+function backLeaves(){$('arena').querySelector('.ar-top button').onclick=()=>{leaveNet();closeArena()}}
+function startNet(){if(net?.host&&net.ids.length>1)emit('start',{ids:net.ids,seed:crypto.getRandomValues(new Uint32Array(1))[0]|0})}
+function handle(t,d){
+ if(t==='join'){
+  if(!net.host||net.playing)return;
+  if(!net.ids.includes(d.id)&&net.ids.length<4)net.ids.push(d.id);
+  send('lobby',{ids:net.ids});lobby();
+ }else if(t==='lobby'){if(net.playing)return;if(!d.ids.includes(net.id)){toast(L('Ruang penuh','Room is full'));return}net.ids=d.ids;lobby()}
+ else if(t==='start'){if(!d.ids.includes(net.id))return;Object.assign(net,{ids:d.ids,seed:d.seed,playing:true,no:d.ids.indexOf(net.id),score:d.ids.map(()=>0),done:{},round:0});play()}
+ else net.on?.(t,d);
+}
+const names=()=>net.score.map((s,i)=>(i===net.no?L('Kamu','You'):'P'+(i+1))+': '+s).join('  ·  ');
+const board2=text=>{const e=$('netScore');if(e)e.textContent=names()+(text?'  —  '+text:'')};
+function finish(){
+ const best=Math.max(...net.score),who=net.score.map((s,i)=>s===best?i:-1).filter(i=>i>=0);
+ const text=who.length>1?L('Seri!','Draw!'):who[0]===net.no?'🏆 '+L('Kamu menang!','You win!'):'🏆 P'+(who[0]+1)+L(' menang',' wins');
+ board2(text);net.playing=false;
+ if(net.host&&!$('netAgain'))$('netScore').insertAdjacentHTML('afterend','<button id="netAgain" class="action-btn primary" onclick="startNet()">'+L('Main lagi','Play again')+'</button>');
+}
+function play(){
+ const g=net.game,rand=rng(net.seed),cache=[];let body;
+ net.on=(t,d)=>{if(t==='score'){net.score[d.no]=d.s;if(d.end)net.done[d.no]=1;board2();if(Object.keys(net.done).length===net.ids.length)finish()}};
+ if(g==='flappy'||g==='snake'){
+  let last=-1,ended=false;const mine=net;
+  hook={rand:k=>{while(cache.length<=k)cache.push(rand());return cache[k]},
+   report:(s,end)=>{if(net!==mine||ended||(s===last&&!end))return;last=s;ended=end;emit('score',{no:net.no,s,end})}};
+  g==='flappy'?flappy(1):snake();
+  body=$('arena').querySelector('.ar-body');
+ }else{body=arena(GAMES[g],1);({math:netMath,reflex:netReflex,memo:netMemo})[g](body,rand)}
+ backLeaves();body.insertAdjacentHTML('beforebegin','<div id="netScore"></div>');board2();
+}
+function netMath(body,rand){
+ const question=()=>{const op=['+','−','×'][Math.random()*3|0],a=2+(Math.random()*(op==='×'?8:30)|0),b=1+(Math.random()*(op==='×'?8:a)|0),ans=op==='+'?a+b:op==='−'?a-b:a*b,set=new Set([ans]);while(set.size<3)set.add(ans+(Math.random()*11|0)-5);return{text:a+' '+op+' '+b,ans,opts:[...set].sort((x,y)=>x-y)}};
+ const next=()=>emit('q',{...question(),round:net.round+1,score:net.score});
+ let q;
+ net.on=(t,d)=>{
+  if(t==='q'){
+   q=d;net.round=d.round;net.score=d.score;board2();
+   if(Math.max(...net.score)>=10){body.innerHTML='';finish();return}
+   body.innerHTML='<div class="pl solo"><b>'+escapeHtml(d.text)+'</b><div>'+d.opts.map(o=>'<button>'+Number(o)+'</button>').join('')+'</div></div>';
+   body.querySelectorAll('button').forEach(btn=>btn.onpointerdown=()=>{
+    const box=body.firstChild;if(box.classList.contains('bad'))return;
+    if(Number(btn.textContent)!==q.ans){box.classList.add('bad');return}
+    box.classList.add('bad');net.host?handle('claim',{no:net.no,round:q.round}):send('claim',{no:net.no,round:q.round});
+   });
+  }else if(t==='claim'&&net.host&&d.round===net.round&&net.claimed!==d.round){net.claimed=d.round;net.score[d.no]++;next()}
+ };
+ if(net.host){net.claimed=0;next()}
+}
+function netReflex(body){
+ let greenAt=0,sent=false;const mine=net;
+ body.innerHTML='<div class="pl solo"><b></b></div>';
+ const box=body.firstChild,label=box.querySelector('b');
+ const answer=ms=>{if(sent)return;sent=true;const d={no:net.no,ms,round:net.round};net.host?handle('tap',d):send('tap',d)};
+ box.onpointerdown=()=>{if(sent||!net.round)return;if(!greenAt){label.textContent=L('Terlalu cepat!','Too soon!');answer(null)}else{const ms=Math.round(performance.now()-greenAt);label.textContent=ms+' ms';answer(ms)}};
+ const judge=()=>{
+  clearTimeout(net.timer);const best=Object.entries(net.taps).filter(x=>x[1]!==null).sort((a,b)=>a[1]-b[1])[0];
+  if(best)net.score[best[0]]++;net.judged=net.round;emit('result',{score:net.score});
+  if(Math.max(...net.score)<5)net.timer=setTimeout(arm,2000);
+ };
+ const arm=()=>{if(net===mine)emit('arm',{round:net.round+1,delay:1500+Math.random()*3000})};
+ net.on=(t,d)=>{
+  if(t==='arm'){
+   net.round=d.round;greenAt=0;sent=false;box.classList.remove('go');label.textContent=L('Tunggu...','Wait...');
+   setTimeout(()=>{if(net===mine&&net.round===d.round&&!sent){greenAt=performance.now();box.classList.add('go');label.textContent=L('KETUK!','TAP!')}},d.delay);
+   if(net.host){net.taps={};clearTimeout(net.timer);net.timer=setTimeout(judge,d.delay+4000)}
+  }else if(t==='tap'&&net.host&&d.round===net.round&&net.judged!==d.round){net.taps[d.no]=d.ms;if(Object.keys(net.taps).length===net.ids.length)judge()}
+  else if(t==='result'){net.score=d.score;board2();if(Math.max(...net.score)>=5)finish()}
+ };
+ if(net.host)net.timer=setTimeout(arm,1500);
+}
+function netMemo(body,rand){
+ const cards=['🌙','⭐','🔥','🍀','💎','🎧','🚀','🌈'].flatMap(x=>[x,x]);
+ for(let i=cards.length-1;i>0;i--){const j=rand()*(i+1)|0;[cards[i],cards[j]]=[cards[j],cards[i]]}
+ let turn=0,open=[],found=0;const mine=net;
+ body.innerHTML='<div class="mem"><strong></strong><div>'+cards.map(()=>'<button></button>').join('')+'</div></div>';
+ const head=body.querySelector('strong'),btns=[...body.querySelectorAll('button')];
+ const info=()=>head.textContent=turn===net.no?L('Giliranmu','Your turn'):L('Giliran P','Turn: P')+(turn+1);
+ btns.forEach((b,i)=>b.onclick=()=>{if(turn===net.no&&open.length<2&&!b.textContent)emit('flip',{i,no:net.no})});
+ net.on=(t,d)=>{
+  if(t!=='flip'||d.no!==turn||!btns[d.i]||btns[d.i].textContent||open.length>1)return;
+  btns[d.i].textContent=cards[d.i];open.push(d.i);if(open.length<2)return;
+  const [x,y]=open;
+  if(cards[x]===cards[y]){net.score[turn]++;open=[];found+=2;board2();if(found===16)finish()}
+  else setTimeout(()=>{if(net!==mine)return;btns[x].textContent=btns[y].textContent='';open=[];turn=(turn+1)%net.ids.length;info()},900);
+ };
+ info();
+}
+const localChoose=choosePlayers;
+choosePlayers=function(title,fn){localChoose(title,fn);$('modalFields').insertAdjacentHTML('beforeend',act('📶 '+L('Beda HP (kode ruang)','Online (room code)'),"netMenu('"+fn+"')"))};
+document.querySelector('#hub button:last-child').setAttribute('onclick',"openPanel('Ular Nexora','',act(L('Main sendiri','Solo'),'closeModal();snake()')+act('📶 '+L('Beda HP (kode ruang)','Online (room code)'),'netMenu(\\'snake\\')'))");
+document.querySelector('#hub button:last-child small').textContent='1–4P';
+/* notifikasi: sambung ulang tiap aplikasi dibuka lagi */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){pushTries=0;connectPush()}});
+sendPush=function(body){
+ const go=again=>sb.functions.invoke('nexora-push',{body}).then(r=>{if(r.error&&again)setTimeout(()=>go(false),3000)}).catch(()=>{if(again)setTimeout(()=>go(false),3000)});
+ go(true);
+};
+toggleNotif=async function(){
+ const push=window.median?.onesignal;
+ if(!push){toast(L('Notifikasi hanya tersedia di aplikasi APK','Notifications need the APK'));return}
+ try{await push.register?.()}catch(e){}
+ pushTries=0;await connectPush();prefs.notif=true;savePrefs();
+ toast(L('Notifikasi disambungkan. Atur bunyi atau mematikannya di pengaturan HP.','Connected. Manage it in phone settings.'));
+};
+if(/median|gonative/i.test(navigator.userAgent)){prefs.notif=true;savePrefs()}
+/* Game Center */
+(function(){
+ const meta=[['BOT · 1 HP · ONLINE','#ff5f7e','#d6246e','❌⭕'],[L('2–4 · TERBANG','2–4 · FLY'),'#19b8e6','#0f7f86','🐤'],[L('2–4 · OTAK CEPAT','2–4 · BRAIN'),'#6d72ff','#5b2fd6','➗'],[L('2–4 · KETUK CEPAT','2–4 · TAP FAST'),'#e8529b','#8b3df0','⚡'],[L('2–4 · INGATAN','2–4 · MEMORY'),'#10a9c9','#1b5fd0','🃏'],[L('1–4 · KLASIK','1–4 · CLASSIC'),'#475569','#1e2638','🐍']];
+ document.querySelectorAll('#hub button').forEach((b,i)=>{
+  const [tag,a,z,icon]=meta[i],title=b.querySelector('strong').textContent,chip=i?b.querySelector('small').textContent:'1–2P';
+  b.style.background='linear-gradient(145deg,'+a+','+z+')';
+  b.innerHTML='<span class="gc-tag">'+tag+'</span><strong>'+title+'</strong><i>'+icon+'</i><small>'+chip+'</small>';
+ });
+ $('hub').insertAdjacentHTML('afterbegin','<div class="gc-head"><span>🎮</span><div><b>Game Center</b><small>'+L('Enam game, bisa beda HP','Six games, play online')+'</small></div></div>');
+ document.querySelector('section[data-page="game"] .page-heading').hidden=true;
+})();
+/* daftar chat ala WA: centang pada pesan terakhir */
+let lastMsg={};
+const drawList=renderChats;
+renderChats=function(){
+ drawList();
+ const unread=dms.filter(d=>Number(d.unread)>0).length;
+ document.querySelectorAll('[data-filter="unread"]').forEach(b=>b.textContent=L('Belum dibaca','Unread')+(unread?' '+unread:''));
+ document.querySelectorAll('#chatList .chat-item,#mobileChatItems .chat-item').forEach(item=>{
+  const id=item.getAttribute('onclick')?.match(/openDm\('([^']+)'/)?.[1];if(!id)return;
+  const d=dms.find(x=>x.id===id),m=lastMsg[id],box=item.querySelector('.chat-preview');
+  if(Number(d?.unread)>0)item.classList.add('unread-row');
+  if(m&&m.sender===me&&!m.deleted)box.insertAdjacentHTML('afterbegin','<b class="tick'+(m.read_at?' read':'')+'">'+(m.read_at||m.delivered_at?'✓✓':'✓')+'</b> ');
+ });
+};
+const listRefresh=refreshDms;
+refreshDms=async function(){
+ const {data:r}=await sb.from('messages').select('*').order('created_at',{ascending:false}).limit(80);
+ if(r){const map={};for(const m of r){const other=m.sender===me?m.recipient:m.sender;if(!map[other])map[other]=m}lastMsg=map}
+ await listRefresh();
+};
+document.querySelectorAll('.mobile-chat-list h1,#listTitle').forEach(h=>h.textContent='Nexora');
+document.querySelectorAll('#mobileSearch,#searchChats').forEach(i=>i.placeholder=L('Cari chat...','Search chats...'));
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -3295,7 +3487,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260021;
+const NEXORA_BUILD=202612260023;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
