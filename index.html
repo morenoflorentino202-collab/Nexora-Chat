@@ -747,6 +747,7 @@ html.light #typingBubble{background:#efedf6}
 #ttt button.win{background:linear-gradient(135deg,#8b5cf6,#ec4899);color:#fff}
 .ttt-wrap>.action-btn{width:min(100%,320px);padding:12px}
 </style>
+<style>.push-info{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#0004;border-radius:12px;padding:10px;margin-top:10px}</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -3070,6 +3071,33 @@ async function gameMusic(){
  ORDER.splice(ORDER.indexOf('contacts'),0,'game');
  document.querySelector('section.page[data-page="settings"]').insertAdjacentHTML('beforebegin','<section class="page" data-page="game"><div class="page-heading"><h1>Game</h1><div class="small-muted">Tic Tac Toe</div></div><div class="page-content ttt-wrap"><div class="ttt-modes"><button data-mode="easy" onclick="newRound(\'easy\')">'+L('Bot santai','Easy bot')+'</button><button data-mode="hard" onclick="newRound(\'hard\')">'+L('Bot jago','Hard bot')+'</button><button data-mode="two" onclick="newRound(\'two\')">'+L('Berdua','2 players')+'</button></div><div id="tttScore"></div><strong id="tttStatus"></strong><div id="ttt">'+Array.from({length:9},(_,i)=>'<button onclick="tap('+i+')" aria-label="Kotak '+(i+1)+'"></button>').join('')+'</div><button class="action-btn primary" onclick="newRound()">↻ '+L('Main lagi','Play again')+'</button><button class="action-btn" onclick="gameMusic()">♫ '+L('Putar musik','Play music')+'</button></div></section>');
 })();
+/* sambungkan ke OneSignal, ulangi sampai jembatan Median siap */
+let pushState='belum dicoba',pushTries=0,pushTimer;
+async function connectPush(){
+ clearTimeout(pushTimer);
+ if(!me)return;
+ const push=window.median?.onesignal;
+ if(!push){
+  pushState='jembatan Median tidak ditemukan';
+  if(++pushTries<20)pushTimer=setTimeout(connectPush,1000);
+  return;
+ }
+ try{await push.login(me);pushState='login terkirim'}catch(e){pushState='login gagal: '+(e?.message||e)}
+}
+const earlierReady=window.median_library_ready;
+window.median_library_ready=function(){earlierReady?.();connectPush()};
+const startBeforePush=startDm;
+startDm=async function(){await startBeforePush();pushTries=0;connectPush()};
+async function checkPush(){
+ toast('Memeriksa...');
+ pushTries=20;await connectPush();
+ const push=window.median?.onesignal;
+ let info=null,problem='';
+ if(push)try{info=await Promise.race([push.info?push.info():push.onesignalInfo(),new Promise((_,no)=>setTimeout(()=>no(new Error('tidak ada jawaban')),5000))])}catch(e){problem=e?.message||String(e)}
+ const lines=['Versi aplikasi: '+NEXORA_BUILD,'Di dalam APK Median: '+(/median|gonative/i.test(navigator.userAgent)?'ya':'tidak'),'JavaScript Bridge: '+(window.median?'ada':'TIDAK ADA'),'Plugin OneSignal: '+(push?'ada':'TIDAK ADA'),'Status: '+pushState,'ID akun: '+me,'Data OneSignal: '+(info?JSON.stringify(info,null,1):problem||'kosong')];
+ openPanel('Cek notifikasi','Screenshot jendela ini.','<pre class="push-info">'+escapeHtml(lines.join('\n'))+'</pre>');
+}
+document.querySelector('#notifRow').insertAdjacentHTML('afterend','<div class="set-row" onclick="checkPush()"><span class="set-icon">'+line('<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5M8 11l2 2 4-4"/>')+'</span><div class="set-text"><strong>Cek notifikasi</strong><small>Lihat status sambungan</small></div></div>');
 applyPrefs();
 applyChatPrefs();
 translateUI();
@@ -3077,7 +3105,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612260019;
+const NEXORA_BUILD=202612260020;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
@@ -3104,47 +3132,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 #updateScreen h2{font:700 21px Outfit,sans-serif;margin:20px 0 8px}
 #updateScreen p{color:#b9b7d0;font-size:13px;margin:0 0 22px}
 #updateScreen button{border:0;border-radius:14px;padding:13px 22px;color:#fff;background:#7c5ce0;font-weight:700}
-// === SINKRONISASI ONESIGNAL KHUSUS APK MEDIAN.CO ===
-function median_onesignal_info(info) {
-  // Fungsi ini otomatis dipanggil oleh APK Median.co saat siap
-  const subId = info?.oneSignalUserId || info?.subscription?.id;
-  if (!subId) return;
-
-  (async () => {
-    const { data: { session } } = await sb.auth.getSession();
-    const uid = session?.user?.id || me;
-    if (uid) {
-      await sb.from('profiles').update({ onesignal_id: subId }).eq('id', uid);
-      if (window.median?.onesignal?.login) {
-        window.median.onesignal.login(uid);
-      }
-    }
-  })();
-}
-
-// Meminta info perangkat dari Median saat user selesai login
-sb.auth.onAuthStateChange((_event, session) => {
-  if (session?.user && window.median?.onesignal?.info) {
-    window.median.onesignal.info();
-  }
-});
-</style>
-</body>
-</html>
-
-      await OneSignal.login(uid);
-      const subId = OneSignal.User.PushSubscription.id;
-      if (subId) {
-        await sb.from('profiles').update({ onesignal_id: subId }).eq('id', uid);
-      }
-    }
-
-    await syncPushToken();
-    sb.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) syncPushToken();
-    });
-  });
-})();
 </style>
 </body>
 </html>
