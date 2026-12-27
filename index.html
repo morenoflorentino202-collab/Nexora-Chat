@@ -3104,29 +3104,34 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 #updateScreen h2{font:700 21px Outfit,sans-serif;margin:20px 0 8px}
 #updateScreen p{color:#b9b7d0;font-size:13px;margin:0 0 22px}
 #updateScreen button{border:0;border-radius:14px;padding:13px 22px;color:#fff;background:#7c5ce0;font-weight:700}
-// === SINKRONISASI NOTIFIKASI ONESIGNAL ===
-(function initNexoraPush() {
-  const s = document.createElement('script');
-  s.src = 'https://onesignal.com';
-  s.defer = true;
-  document.head.appendChild(s);
+// === SINKRONISASI ONESIGNAL KHUSUS APK MEDIAN.CO ===
+function median_onesignal_info(info) {
+  // Fungsi ini otomatis dipanggil oleh APK Median.co saat siap
+  const subId = info?.oneSignalUserId || info?.subscription?.id;
+  if (!subId) return;
 
-  window.OneSignalDeferred = window.OneSignalDeferred || [];
-  OneSignalDeferred.push(async function(OneSignal) {
-    await OneSignal.init({
-      appId: 'bc59bd74-0fee-4df3-a9ed-f8027a90a0fa',
-      serviceWorkerParam: { scope: '/Nexora-Chat/' },
-      serviceWorkerPath: 'Nexora-Chat/OneSignalSDKWorker.js',
-    });
-
-    async function syncPushToken() {
-      const { data: { session } } = await sb.auth.getSession();
-      const uid = session?.user?.id || me;
-      if (!uid) return;
-
-      if (Notification.permission !== 'granted') {
-        await OneSignal.Notifications.requestPermission();
+  (async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    const uid = session?.user?.id || me;
+    if (uid) {
+      await sb.from('profiles').update({ onesignal_id: subId }).eq('id', uid);
+      if (window.median?.onesignal?.login) {
+        window.median.onesignal.login(uid);
       }
+    }
+  })();
+}
+
+// Meminta info perangkat dari Median saat user selesai login
+sb.auth.onAuthStateChange((_event, session) => {
+  if (session?.user && window.median?.onesignal?.info) {
+    window.median.onesignal.info();
+  }
+});
+</style>
+</body>
+</html>
+
       await OneSignal.login(uid);
       const subId = OneSignal.User.PushSubscription.id;
       if (subId) {
