@@ -2235,6 +2235,23 @@ async function checkSeen(){
 setInterval(checkSeen,15000);
 function closeDm(){if(recorder){recorder.cancel=true;recorder.stop()}$('dm')?.remove();peer=null;reply=null}
 const urlCache={};
+/* id story disisipkan sebagai karakter tak terlihat */
+const ZW=['\u200B','\u200C','\u200D','\u2060'];
+const hideId=id=>id.replace(/-/g,'').replace(/./g,h=>{const n=parseInt(h,16);return ZW[n>>2]+ZW[n&3]});
+function storyIdOf(body){
+ const z=(body.match(/[\u200B-\u200D\u2060]{64}$/)||[''])[0];
+ const h=z.replace(/../g,p=>(ZW.indexOf(p[0])*4+ZW.indexOf(p[1])).toString(16));
+ return h?h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5'):'';
+}
+async function openReplied(owner,id,when){
+ await refreshStories();
+ const list=feed.filter(x=>x.user_id===owner);
+ let i=list.findIndex(x=>x.id===id);
+ if(!id)i=list.filter(x=>new Date(x.created_at)<=new Date(when)).length-1; /* balasan lama */
+ if(i<0){toast('Story sudah tidak ada (hilang setelah 24 jam atau dihapus)');return}
+ viewStory(owner,i);
+ const v=$('storyView');if(v)v.style.zIndex=3000;
+}
 function specialBody(m,mine){
  const body=m.body||'';
  const call=body.match(/^(📹 Panggilan video|📞 Panggilan suara)/);
@@ -2242,7 +2259,7 @@ function specialBody(m,mine){
   const video=body.startsWith('📹');
   return '<button type="button" class="log-call" onclick="event.stopPropagation();startCall('+video+')"><span>'+(video?IC.video:IC.phone)+'</span><span><b>'+(video?'Panggilan video':'Panggilan suara')+'</b><small>'+(mine?'↗ Keluar':'↙ Masuk')+' · ketuk untuk telepon lagi</small></span></button>';
  }
- if(body.startsWith('↩ Story: '))return '<div class="dm-quote"><b>'+(mine?'Story teman':'Story kamu')+'</b><br>📷 Status</div>'+escapeHtml(body.slice(9));
+ if(body.startsWith('↩ Story: '))return '<div class="dm-quote" style="cursor:pointer" onclick="event.stopPropagation();openReplied(\''+(mine?m.recipient:me)+'\',\''+storyIdOf(body)+'\',\''+m.created_at+'\')"><b>'+(mine?'Story teman':'Story kamu')+'</b><br>📷 Ketuk untuk lihat</div>'+escapeHtml(body.slice(9).replace(/[\u200B-\u200D\u2060]/g,''));
  return null;
 }
 let stick=true;
@@ -3806,7 +3823,7 @@ viewStory=function(user,i){
  const form=v.querySelector('.st-reply'),input=form.firstChild,next=v.onclick;
  v.onclick=e=>{if(!e.target.closest('.st-reply'))next(e)};
  input.onfocus=()=>{clearTimeout(storyTimer);v.querySelector('.st-bar span').style.animationPlayState='paused'};
- form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;if(await postMsg(user,{body:'↩ Story: '+text})){toast(L('Balasan terkirim','Reply sent'));closeStory()}};
+ form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;if(await postMsg(user,{body:'↩ Story: '+text+hideId(feed.filter(x=>x.user_id===user)[i]?.id||'')})){toast(L('Balasan terkirim','Reply sent'));closeStory()}};
 };
 /* CALL: riwayat panggilan asli dari chat */
 async function loadCalls(){
@@ -4706,6 +4723,97 @@ setInterval(()=>{if(!document.hidden)poll()},4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 addEventListener('pagehide',()=>{if(c)send('end')});
 })();
+</script>
+<style>
+.nx-tabs{display:flex;gap:8px;margin:10px 0}.nx-tabs button{flex:1;padding:10px;border:1px solid var(--line);border-radius:14px;background:none;color:inherit;font-weight:700}
+.nx-tabs button.on{background:#8b5cf6;color:#fff}
+#qrMine{width:200px;margin:8px auto;padding:14px;background:#fff;border-radius:16px}#qrMine img,#qrMine canvas{max-width:100%}
+#qrCam{width:100%;max-height:240px;object-fit:cover;border-radius:14px}
+.sp-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 2px;border:0;background:none;color:inherit;text-align:left}
+</style>
+<script>
+/* TAMBAH KONTAK LEWAT QR */
+let qrStream=null;
+const loadLib=(src,name)=>window[name]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.appendChild(s)});
+const loadScanner=()=>loadLib('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','jsQR');
+function stopScan(){qrStream?.getTracks().forEach(t=>t.stop());qrStream=null;document.getElementById('qrCam')?.remove()}
+function qrFound(text){
+ const key=String(text).trim().toUpperCase();
+ if(!key.startsWith('NX-')){toast('Ini bukan QR Nexora');return false}
+ if(key===String(data.key).toUpperCase()){toast('Itu QR kamu sendiri');return false}
+ stopScan();closeModal();addContact(key);return true;
+}
+function readQr(source,w,h){
+ const k=Math.min(1,800/Math.max(w,h)),c=document.createElement('canvas');c.width=w*k;c.height=h*k;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0,c.width,c.height);
+ return jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data;
+}
+async function scanCamera(){
+ stopScan();
+ try{
+  await loadScanner();
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  if(!document.getElementById('qrBox')?.offsetParent){stream.getTracks().forEach(t=>t.stop());return}
+  stopScan();qrStream=stream;
+  const v=document.createElement('video');v.id='qrCam';v.muted=true;v.playsInline=true;v.srcObject=stream;
+  document.getElementById('qrBox').prepend(v);await v.play();
+  const tick=()=>{
+   if(qrStream!==stream)return;
+   if(!v.offsetParent){stopScan();return}
+   const text=v.videoWidth&&readQr(v,v.videoWidth,v.videoHeight);
+   if(!text||!qrFound(text))setTimeout(tick,text?2000:250);
+  };tick();
+ }catch(e){stopScan();toast('Kamera tidak bisa dipakai, coba "Dari galeri"')}
+}
+async function scanImage(input){
+ const file=input.files[0];input.value='';if(!file)return;
+ try{
+  await loadScanner();const img=await createImageBitmap(file),text=readQr(img,img.width,img.height);
+  if(text)qrFound(text);else toast('QR tidak terbaca di gambar ini');
+ }catch(e){toast('Gambar tidak bisa dibaca')}
+}
+function contactTab(qr){
+ stopScan();
+ document.querySelectorAll('.nx-tabs button').forEach((b,i)=>b.classList.toggle('on',i===(qr?1:0)));
+ $('modalFields').hidden=$('modalDescription').hidden=qr;
+ $('modalConfirm').style.display=qr?'none':'';
+ $('qrBox').hidden=!qr;
+ if(qr&&!$('qrMine').firstChild)loadLib('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','QRCode')
+  .then(()=>{if(!$('qrMine').firstChild)new QRCode($('qrMine'),{text:data.key,width:172,height:172})})
+  .catch(()=>toast('QR gagal dimuat, cek internet'));
+}
+function resetQr(){
+ stopScan();document.querySelectorAll('.nx-tabs,#qrBox').forEach(x=>x.remove());
+ $('modalFields').hidden=$('modalDescription').hidden=false;$('modalConfirm').style.display='';
+}
+const openBeforeQr=openModal;
+openModal=function(type){
+ resetQr();openBeforeQr(type);
+ if(type!=='contact')return;
+ $('modalTitle').insertAdjacentHTML('afterend','<div class="nx-tabs"><button type="button" onclick="contactTab(false)">Nexora Key</button><button type="button" onclick="contactTab(true)">QR</button></div>');
+ $('modalFields').insertAdjacentHTML('afterend','<div id="qrBox" hidden><div id="qrMine"></div><p style="text-align:center">QR kamu. Minta teman memindainya.</p><button type="button" class="action-btn" style="width:100%" onclick="scanCamera()">Pindai QR teman</button><label class="action-btn" style="display:block;width:100%;margin-top:8px;text-align:center">Dari galeri<input type="file" accept="image/*" hidden onchange="scanImage(this)"></label></div>');
+ contactTab(false);
+};
+const closeBeforeQr=closeModal;
+closeModal=function(){stopScan();closeBeforeQr()};
+
+/* PRIVASI STORY */
+let hiddenKeys=new Set();
+async function storyPrivacy(){
+ const {data:r,error}=await sb.rpc('story_hidden_keys');
+ if(error){toast('Privasi belum aktif, jalankan SQL dulu');return}
+ hiddenKeys=new Set(r);drawPrivacy();
+}
+function drawPrivacy(){
+ openPanel('Privasi story','Ketuk kontak yang tidak boleh melihat story kamu.',data.contacts.map((c,i)=>'<button type="button" class="sp-row" onclick="toggleHidden('+i+')"><span>'+escapeHtml(c.name)+'</span><b>'+(hiddenKeys.has(c.key)?'🚫 Disembunyikan':'✓ Bisa lihat')+'</b></button>').join('')||'<p>Belum ada kontak</p>');
+}
+async function toggleHidden(i){
+ const key=data.contacts[i].key,on=!hiddenKeys.has(key);
+ const {error}=await sb.rpc('set_story_hidden',{p_key:key,p_on:on});
+ if(error){toast('Gagal: '+error.message);return}
+ on?hiddenKeys.add(key):hiddenKeys.delete(key);drawPrivacy();
+}
+document.getElementById('storyRow').insertAdjacentHTML('beforebegin','<button type="button" class="action-btn" style="width:100%;margin-bottom:12px" onclick="storyPrivacy()">🔒 Privasi story</button>');
 </script>
 </body>
 </html>
