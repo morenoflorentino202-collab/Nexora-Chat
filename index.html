@@ -4388,6 +4388,34 @@ scan();
 #nxc.mini>*{display:none}
 #nxc.mini .nxc-pill{display:block;padding-top:calc(10px + env(safe-area-inset-top));font-size:13px;font-weight:700}
 .nxc-pill{display:none}
+/* tampilan ala video call */
+#nxc .nxc-small,.nxc-me,.nxc-flip{right:14px;bottom:calc(120px + env(safe-area-inset-bottom));width:120px;height:190px;border-radius:16px;border:0}
+.nxc-me,.nxc-flip{position:absolute;z-index:2}
+.nxc-me{background:#1c2327;display:grid;place-items:center}
+.nxc-me[hidden],.nxc-flip[hidden],.nxc-menu[hidden]{display:none}
+.nxc-me .nxc-face{width:74px;height:74px;margin:0;font-size:28px;box-shadow:none}
+#nxc.has-video .nxc-me .nxc-face{display:grid}
+#nxc .nxc-flip{z-index:3;width:38px;height:38px;border-radius:50%;right:20px;bottom:calc(266px + env(safe-area-inset-bottom));background:#1c2327;color:#fff}
+.nxc-min,.nxc-lock{position:absolute;top:calc(20px + env(safe-area-inset-top));z-index:4;width:46px;height:46px;border:0;border-radius:50%;background:#1c2327;color:#fff;display:grid;place-items:center;padding:0}
+.nxc-lock{right:14px}
+.nxc-head{padding:calc(20px + env(safe-area-inset-top)) 68px 0}
+.nxc-head h2{margin:2px 0;font-size:18px}
+.nxc-head>.nxc-face{margin-top:70px;width:150px;height:150px}
+.nxc-bar{left:14px;right:14px;gap:0;justify-content:space-around;padding:12px 6px;background:#12181c;border-radius:44px;max-width:420px;margin:auto}
+.nxc-bar button{min-width:0}
+.nxc-bar b{width:52px;height:52px;margin:0 auto;border-radius:50%;background:#1f272c}
+.nxc-bar small{display:block;margin-top:4px}
+.nxc-menu{position:absolute;z-index:5;left:14px;right:14px;bottom:calc(112px + env(safe-area-inset-bottom));max-width:420px;margin:auto;text-align:left}
+.nxc-menu>div{background:#1c2327;border-radius:30px;padding:8px 12px;margin-top:10px}
+.nxc-react{display:flex;flex-wrap:wrap;justify-content:space-around}
+.nxc-menu button{border:0;background:none;color:#fff;font-size:15px}
+.nxc-react button{font-size:27px;padding:4px}
+.nxc-row{display:flex;align-items:center;gap:14px;width:100%;padding:11px 4px;text-align:left}
+.nxc-row i{margin-left:auto;font-style:normal;border-radius:20px;padding:3px 12px;background:#555}
+.nxc-row i.on{background:#21c063}
+.nxc-fly{position:absolute;z-index:6;left:28px;bottom:130px;font-size:52px;animation:nxcfly 2.2s ease-out forwards}
+@keyframes nxcfly{to{transform:translateY(-280px);opacity:0}}
+#nxc.mini{bottom:auto}
 </style>
 <script>
 /* CALL Nexora: panggilan suara dan video langsung (WebRTC), sinyal lewat Supabase Realtime */
@@ -4420,48 +4448,109 @@ const el=s=>document.querySelector('#nxc '+s);
 const status=t=>{if(!c)return;const p=el('.nxc-head p');if(p)p.textContent=t;const q=el('.nxc-pill');if(q)q.textContent='📞 '+t+' · ketuk untuk kembali'};
 const send=(event,payload={})=>c?.ch.send({type:'broadcast',event,payload});
 const person=id=>dms.find(x=>x.id===id)||(peer?.id===id?peer:null);
-const btn=(act,icon,label,cls='')=>'<button type="button" data-a="'+act+'" class="'+cls+'"><b>'+icon+'</b>'+label+'</button>';
+const btn=(act,icon,label,cls='')=>'<button type="button" data-a="'+act+'" class="'+cls+'" aria-label="'+label+'"><b>'+icon+'</b>'+(act==='accept'||act==='reject'?'<small>'+label+'</small>':'')+'</button>';
+const svg=d=>'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const I={min:svg('<path d="M20 4l-6 6m0-5v5h5M4 20l6-6m-5 0h5v5"/>'),lock:svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+more:svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>'),spk:svg('<path d="M4 9h4l5-4v14l-5-4H4zM17 8a6 6 0 0 1 0 8"/>'),cam:svg('<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/>'),
+mic:svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),end:svg('<path d="M3 15v-2c5-5 13-5 18 0v2l-4 1-1-3a12 12 0 0 0-8 0l-1 3z"/>'),
+flip:svg('<path d="M5 10a7 7 0 0 1 12-3l2 2m0-5v5h-5M19 14a7 7 0 0 1-12 3l-2-2m0 5v-5h5"/>')};
+const face=(url,name)=>url?'<img alt="" src="'+escapeHtml(url)+'">':escapeHtml((name||'N').charAt(0).toUpperCase());
+function fillPerson(p){
+ const name=p?.display_name||p?.usn||'Nexora';
+ el('.nxc-head .nxc-face').innerHTML=face(p?.avatar_url,name);el('.nxc-head h2').textContent=name;
+}
 
 function screenUI(){
- const p=person(c.other),name=p?.display_name||p?.usn||'Nexora';
  let n=document.getElementById('nxc');
  if(!n){n=document.createElement('div');n.id='nxc';document.body.appendChild(n);
-  n.innerHTML='<video class="nxc-big" autoplay playsinline hidden></video><video class="nxc-small" autoplay playsinline muted hidden></video><button type="button" class="nxc-min" data-a="mini">⌄ Kecilkan</button><div class="nxc-head"><div class="nxc-face"></div><h2></h2><p></p></div><div class="nxc-bar"></div><div class="nxc-pill"></div>';
+  n.innerHTML='<video class="nxc-big" autoplay playsinline hidden></video><video class="nxc-small" autoplay playsinline muted hidden></video><div class="nxc-me" hidden><div class="nxc-face">'+face(data.avatar,data.name)+'</div></div><button type="button" class="nxc-flip" data-a="flip" aria-label="Balik kamera" hidden>'+I.flip+'</button><button type="button" class="nxc-min" data-a="mini" aria-label="Kecilkan">'+I.min+'</button><button type="button" class="nxc-lock" data-a="lock" aria-label="Keamanan">'+I.lock+'</button><div class="nxc-head"><h2></h2><p></p><div class="nxc-face"></div></div><div class="nxc-menu" hidden></div><div class="nxc-bar"></div><div class="nxc-pill"></div>';
   n.onclick=onClick;
-  n.querySelector('.nxc-face').innerHTML=p?.photo_url?'<img alt="" src="'+escapeHtml(p.photo_url)+'">':escapeHtml(name.charAt(0).toUpperCase());
-  n.querySelector('h2').textContent=name;
+  const call=c,p=person(c.other);fillPerson(p);
+  if(!p?.avatar_url)sb.from('profiles').select('usn,display_name,avatar_url').eq('id',c.other).maybeSingle().then(({data:x})=>{if(x&&c===call)fillPerson(x)});
  }
  el('.nxc-bar').innerHTML=c.state==='incoming'
-  ?btn('reject','✕','Tolak','red')+btn('accept',c.video?'📹':'📞','Terima','green')
-  :btn('mic',c.micOff?'🔇':'🎙','Bisukan',c.micOff?'off':'')+(c.video?btn('cam','📷',c.camOff?'Kamera mati':'Kamera',c.camOff?'off':'')+btn('flip','🔄','Balik'):'')+btn('end','✕','Akhiri','red');
+  ?btn('reject',I.end,'Tolak','red')+btn('accept',c.video?I.cam:I.spk,'Terima','green')
+  :btn('more',I.more,'Lainnya')+btn('spk',I.spk,'Speaker',c.spkOff?'':'off')+(c.video?btn('cam',I.cam,'Kamera',c.camOff?'':'off'):'')+btn('mic',I.mic,'Mikrofon',c.micOff?'off':'')+btn('end',I.end,'Akhiri','red');
  videos();
 }
 function videos(){
  const big=el('.nxc-big'),small=el('.nxc-small');if(!big)return;
  const local=c.stream&&c.video?c.stream:null,remote=c.live&&c.remote||null;
  let a=remote,b=local;
- if(!remote){a=local;b=null}else if(c.swap){a=local;b=remote}
+ if(!remote){a=local;b=null}else if(c.swap&&!c.camOff&&!c.remoteCamOff){a=local;b=remote}
  for(const [v,s] of [[big,a],[small,b]]){
   if(v.srcObject!==s)v.srcObject=s;
-  v.muted=s!==c.remote;
-  v.hidden=!s||(!c.video&&s!==c.remote)||(s===local&&c.camOff)||(s===remote&&c.remoteCamOff);
+  v.muted=s!==c.remote||!!c.spkOff;
+  v.hidden=!s||(!c.video&&s!==c.remote)||(s===local&&c.camOff&&!c.sharing)||(s===remote&&c.remoteCamOff);
   if(!c.video)v.style.opacity=0;
-  v.style.transform=s===local&&c.facing==='user'?'scaleX(-1)':'';
+  v.style.transform=s===local&&c.facing==='user'&&!c.sharing?'scaleX(-1)':'';
   if(s)v.play().catch(()=>{});
  }
- document.getElementById('nxc').classList.toggle('has-video',c.video&&!big.hidden);
+ el('.nxc-me').hidden=!(c.video&&remote&&c.camOff);
+ el('.nxc-flip').hidden=!(c.video&&remote&&!c.camOff&&!c.sharing);
+ document.getElementById('nxc').classList.toggle('has-video',c.video&&!big.hidden&&!!remote);
+}
+function react(e){
+ const n=document.getElementById('nxc');if(!n||!e)return;
+ const f=document.createElement('span');f.className='nxc-fly';f.textContent=String(e).slice(0,4);n.appendChild(f);setTimeout(()=>f.remove(),2300);
+}
+function menu(all){
+ const list=all?EMOJI:['👍','❤️','😂','😮','😢','🙏'];
+ const row=(a,i,t,x='')=>'<button type="button" class="nxc-row" data-a="'+a+'">'+i+' '+t+x+'</button>';
+ el('.nxc-menu').innerHTML='<div class="nxc-react">'+list.map(e=>'<button type="button" data-a="react" data-e="'+e+'">'+e+'</button>').join('')+(all?'':'<button type="button" data-a="plus">＋</button>')+'</div><div>'
+  +(c.video?row('share','🖥️',c.sharing?'Berhenti bagikan layar':'Bagikan layar'):'')+row('chat','💬','Kirim pesan')+row('noise','🎙️','Peredam kebisingan','<i class="'+(c.noiseOff?'':'on')+'">'+(c.noiseOff?'Mati':'✓')+'</i>')+'</div>';
+ el('.nxc-menu').hidden=false;
+}
+async function swapTrack(kind,track){
+ const call=c,old=call.stream.getTracks().find(t=>t.kind===kind);
+ const sender=call.pc?.getSenders().find(x=>x.track===old);
+ call.stream.removeTrack(old);call.stream.addTrack(track);old.onended=null;old.stop();
+ await sender?.replaceTrack(track);
+ el('.nxc-big')&&(el('.nxc-big').srcObject=el('.nxc-small').srcObject=null);
+}
+async function share(){
+ const call=c;
+ if(!call.sharing&&!navigator.mediaDevices.getDisplayMedia){toast('Browser HP ini belum mendukung bagikan layar');return}
+ try{
+  const stop=call.sharing;
+  const st=stop?await navigator.mediaDevices.getUserMedia({video:{facingMode:call.facing}}):await navigator.mediaDevices.getDisplayMedia({video:true});
+  const t=st.getVideoTracks()[0];
+  if(c!==call){t.stop();return}
+  await swapTrack('video',t);call.sharing=!stop;
+  t.enabled=call.sharing||!call.camOff;
+  if(call.sharing)t.onended=()=>{if(c===call)share()};
+  send('state',{camOff:!call.sharing&&!!call.camOff});videos();
+ }catch(e){toast('Bagikan layar dibatalkan')}
+}
+async function noise(){
+ const call=c,off=!call.noiseOff;
+ try{
+  const t=(await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:!off}})).getAudioTracks()[0];
+  if(c!==call){t.stop();return}
+  t.enabled=!call.micOff;await swapTrack('audio',t);call.noiseOff=off;videos();menu();
+ }catch(e){toast('Peredam kebisingan tidak bisa diubah')}
 }
 function onClick(e){
  const n=document.getElementById('nxc');
  if(n.classList.contains('mini')){n.classList.remove('mini');return}
  if(e.target.classList.contains('nxc-small')){c.swap=!c.swap;videos();return}
- const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
- if(a==='mini')n.classList.add('mini');
+ const t=e.target.closest('[data-a]'),a=t?.dataset.a,box=el('.nxc-menu');
+ if(a==='more'){box.hidden?menu():box.hidden=true;return}
+ if(!e.target.closest('.nxc-menu'))box.hidden=true;
+ if(!a)return;
+ if(a==='react'){react(t.dataset.e);send('react',{e:t.dataset.e});box.hidden=true}
+ else if(a==='plus'){e.stopPropagation();menu(true)}
+ else if(a==='share'){box.hidden=true;share()}
+ else if(a==='chat'){box.hidden=true;n.classList.add('mini');openDm(c.other)}
+ else if(a==='noise')noise();
+ else if(a==='lock')toast('Suara dan video panggilan dienkripsi');
+ else if(a==='spk'){c.spkOff=!c.spkOff;screenUI()}
+ else if(a==='mini')n.classList.add('mini');
  else if(a==='accept')accept();
  else if(a==='reject'){send('reject');finish('Panggilan ditolak')}
  else if(a==='end'){send('end');finish('Panggilan berakhir')}
  else if(a==='mic'){c.micOff=!c.micOff;c.stream?.getAudioTracks().forEach(t=>t.enabled=!c.micOff);screenUI()}
- else if(a==='cam'){c.camOff=!c.camOff;c.stream?.getVideoTracks().forEach(t=>t.enabled=!c.camOff);send('state',{camOff:c.camOff});screenUI()}
+ else if(a==='cam'){c.camOff=!c.camOff;if(!c.sharing){c.stream?.getVideoTracks().forEach(t=>t.enabled=!c.camOff);send('state',{camOff:c.camOff})}screenUI()}
  else if(a==='flip')flip();
 }
 async function flip(){
@@ -4496,7 +4585,7 @@ function makePeer(){
    clearTimeout(call.timeout);clearTimeout(call.lost);call.live=true;stopRing();
    call.since=call.since||Date.now();
    clearInterval(call.clock);call.clock=setInterval(()=>status(mmss(Math.floor((Date.now()-call.since)/1000))),1000);
-   status(mmss(0));videos();
+   status(mmss(0));videos();send('state',{camOff:!!call.camOff&&!call.sharing});
   }else if(s==='disconnected'||s==='failed'){
    clearInterval(call.clock);status('Menyambungkan ulang...');
    clearTimeout(call.lost);call.lost=setTimeout(()=>{if(c===call){send('end');finish(call.since?'Koneksi terputus':'Tidak bisa tersambung (mungkin butuh server TURN)')}},12000);
@@ -4527,6 +4616,7 @@ function join(id,other,video,out){
  on('answer',async d=>{if(out&&call.pc){await call.pc.setRemoteDescription(d);addIce()}});
  on('ice',d=>{call.ice.push(d);addIce()});
  on('state',d=>{call.remoteCamOff=d.camOff;videos()});
+ on('react',d=>react(d.e));
  on('reject',()=>{if(out)finish('Panggilan ditolak')});
  on('busy',()=>{if(out)finish('Sedang dalam panggilan lain')});
  on('end',()=>finish('Panggilan berakhir'));
