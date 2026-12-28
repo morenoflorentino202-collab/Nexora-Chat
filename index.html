@@ -4839,7 +4839,9 @@ async function admDelGroup(id){if(confirm('Hapus grup beserta semua pesannya? Ti
 function maintPage(){
  adminPage('Mode pemeliharaan','<textarea class="compose-input adm-input" id="mtText" rows="3" maxlength="200" placeholder="Pesan untuk pengguna"></textarea><button class="action-btn primary adm-btn" onclick="setMaint($(\'mtText\').value.trim()||\'Nexora sedang diperbaiki.\')">Nyalakan</button><button class="action-btn adm-btn" onclick="setMaint(\'\')">Matikan</button>',true);
 }
-async function setMaint(text){if(await admCall('adm_set_maintenance',{p_text:text}))toast(text?'Pemeliharaan dinyalakan':'Pemeliharaan dimatikan')}
+async function setMaint(text){if(!await admCall('adm_set_maintenance',{p_text:text}))return;
+ maintCh?.send({type:'broadcast',event:'changed',payload:{}});
+ toast(text?'Pemeliharaan dinyalakan':'Pemeliharaan dimatikan')}
 async function checkMaint(){
  if(!sb||!me||document.hidden)return;
  const {data:text,error}=await sb.rpc('get_maintenance');if(error)return;
@@ -4849,6 +4851,14 @@ async function checkMaint(){
  v.textContent='🛠️ '+text;
 }
 setInterval(checkMaint,30000);setTimeout(checkMaint,4000);
+/* sinyal langsung: semua aplikasi yang terbuka mengecek ulang saat itu juga */
+let maintCh=null;
+const maintJoin=setInterval(()=>{
+ if(!sb||!me)return;
+ clearInterval(maintJoin);
+ maintCh=sb.channel('nx-maint').on('broadcast',{event:'changed'},()=>checkMaint()).subscribe();
+},1000);
+document.addEventListener('visibilitychange',()=>checkMaint());
 const adminBeforeNew=openAdmin;
 openAdmin=async function(){
  await adminBeforeNew();
