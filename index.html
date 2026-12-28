@@ -4195,9 +4195,8 @@ function newList(){
 }
 function myLists(){
  const lists=prefs.lists||{};
- openPanel('Daftar saya',Object.keys(lists).length?'':'Buat daftar dari info kontak',Object.entries(lists).map(([n,ids])=>'<h3>'+escapeHtml(n)+'</h3>'+dms.filter(d=>ids.includes(d.id)).map(d=>act(escapeHtml(d.display_name||d.usn),"closeModal();openDm('"+d.id+"')")).join('')).join(''));
+ openPanel(L('Daftar saya','My lists'),Object.keys(lists).length?'':L('Buat daftar dari info kontak','Create a list from contact info'),Object.entries(lists).map(([n,ids])=>'<h3>'+escapeHtml(n)+'</h3>'+dms.filter(d=>ids.includes(d.id)).map(d=>act(escapeHtml(d.display_name||d.usn),"closeModal();openDm('"+d.id+"')")).join('')).join(''));
 }
-$('mobileChatItems').insertAdjacentHTML('beforebegin','<button class="action-btn" onclick="myLists()">📋 Daftar saya</button>');
 function clearDm(){
  if(!confirm('Sembunyikan semua pesan lama di HP ini?'))return;
  const p=peer;prefs.cleared={...prefs.cleared,[p.id]:Date.now()};savePrefs();$('contactInfo')?.remove();showDm(p);
@@ -4218,7 +4217,29 @@ async function userReports(){
  adminPage('Laporan Akun',r.length?r.map(x=>'<div class="ch-post"><strong>'+escapeHtml(x.name||'Akun')+'</strong><small>'+escapeHtml(x.reason)+'</small><button class="action-btn adm-btn" onclick="userReportDone('+Number(x.id)+')">Selesai</button></div>').join(''):'<p class="st-none">Belum ada laporan</p>',true);
 }
 async function userReportDone(id){const {error}=await sb.rpc('user_report_done',{p_id:id});if(error)toast('Gagal: '+error.message);userReports()}
+/* HEADER RINGKAS, CHIP DAFTAR, BILAH SISTEM SESUAI WARNA NEXORA */
+document.head.insertAdjacentHTML('beforeend','<style>.mobile-top{padding:8px 14px!important}#mobileChatList .middle-head{padding:10px 14px 6px!important}#mobileChatList .topline{margin:0!important}#mobileChatList h1{font-size:21px!important;margin:0}#mobileChatList .topline .small-muted{display:none}#mobileChatList .search{margin-top:8px!important;padding-top:0!important;padding-bottom:0!important;min-height:0!important}#mobileChatList .search input{padding-top:9px!important;padding-bottom:9px!important;font-size:13px!important}#mobileChatList .filters{margin-top:8px!important;overflow-x:auto}#mobileChatList .filter{padding:6px 13px!important;font-size:12px!important;flex:none}#mobileChatList .pt-open{padding:8px 12px!important;font-size:12px!important;border-radius:13px;margin-top:0;margin-bottom:0}#mobileChatList .round-btn{width:36px!important;height:36px!important}</style>');
+const listChip=document.createElement('button');
+listChip.type='button';listChip.className='filter';listChip.onclick=myLists;
+document.querySelector('#mobileChatList .filters')?.append(listChip);
+const labelChip=()=>listChip.textContent=L('Daftar','Lists');
+const renderBeforeChip=renderChats;
+renderChats=function(){renderBeforeChip();labelChip()};
+function syncSystemBars(){
+ const light=document.documentElement.classList.contains('light');
+ const top=light?'#f3f1fb':'#19192d',bottom=light?'#e9e7f1':'#43286e';
+ document.querySelector('meta[name="theme-color"]').content=top;
+ const style=light?'light':'dark';
+ try{window.median?.statusbar?.set({style,color:top.slice(1),overlay:false})}catch(e){}
+ try{window.median?.systemNavBar?.set({style,color:bottom.slice(1)})}catch(e){}
+}
+window.median_library_ready=syncSystemBars;
+new MutationObserver(syncSystemBars).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+addEventListener('load',syncSystemBars);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSystemBars()});
+syncSystemBars();
 startNexora();
+
 
 
 
@@ -4226,7 +4247,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612280006;
+const NEXORA_BUILD=202612280007;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
