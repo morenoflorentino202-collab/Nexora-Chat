@@ -2461,7 +2461,7 @@ let feed=[];
 async function refreshStories(){
  if(!sb||!me)return;
  const keys=data.contacts.map(c=>c.key);
- if(keys.length)await sb.rpc('sync_contacts',{p_keys:keys});
+ if(keys.length){const {error}=await sb.rpc('sync_contacts',{p_keys:keys});if(error)toast('Kontak gagal disimpan: '+error.message)}
  const mine=(await sb.rpc('my_contacts')).data||[];
  const added=mine.filter(c=>!data.contacts.some(x=>x.key===c.key));
  if(added.length){data.contacts.push(...added);save()}
@@ -3217,6 +3217,8 @@ async function connectPush(){
   if(++pushTries<20)pushTimer=setTimeout(connectPush,1000);
   return;
  }
+ /* aplikasi sedang dibuka: jangan munculkan notifikasi */
+ try{push.enableForegroundNotifications?.(false)}catch(e){}
  try{await push.login(me);pushState='login terkirim'}catch(e){pushState='login gagal: '+(e?.message||e)}
 }
 const earlierReady=window.median_library_ready;
@@ -4368,7 +4370,7 @@ scan();
 <style>
 /* CALL Nexora */
 #nxc{position:fixed;inset:0;z-index:2900;background:radial-gradient(circle at 50% 25%,#3b2a73,#14142a 70%);color:#fff;overflow:hidden;text-align:center}
-#nxc video{position:absolute;object-fit:cover;background:#000}
+#nxc video{position:absolute;object-fit:cover;background:transparent}
 #nxc .nxc-big{inset:0;width:100%;height:100%}
 #nxc .nxc-small{right:14px;bottom:130px;width:105px;height:150px;border-radius:18px;border:2px solid #ffffff55;z-index:2}
 #nxc video[hidden]{display:none}
@@ -4463,8 +4465,8 @@ function fillPerson(p){
 function screenUI(){
  let n=document.getElementById('nxc');
  if(!n){n=document.createElement('div');n.id='nxc';document.body.appendChild(n);
-  n.innerHTML='<video class="nxc-big" autoplay playsinline hidden></video><video class="nxc-small" autoplay playsinline muted hidden></video><div class="nxc-me" hidden><div class="nxc-face">'+face(data.avatar,data.name)+'</div></div><button type="button" class="nxc-flip" data-a="flip" aria-label="Balik kamera" hidden>'+I.flip+'</button><button type="button" class="nxc-min" data-a="mini" aria-label="Kecilkan">'+I.min+'</button><button type="button" class="nxc-lock" data-a="lock" aria-label="Keamanan">'+I.lock+'</button><div class="nxc-head"><h2></h2><p></p><div class="nxc-face"></div></div><div class="nxc-menu" hidden></div><div class="nxc-bar"></div><div class="nxc-pill"></div>';
-  n.onclick=onClick;
+  n.innerHTML='<video class="nxc-big" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" autoplay playsinline hidden></video><video class="nxc-small" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" autoplay playsinline muted hidden></video><div class="nxc-me" hidden><div class="nxc-face">'+face(data.avatar,data.name)+'</div></div><button type="button" class="nxc-flip" data-a="flip" aria-label="Balik kamera" hidden>'+I.flip+'</button><button type="button" class="nxc-min" data-a="mini" aria-label="Kecilkan">'+I.min+'</button><button type="button" class="nxc-lock" data-a="lock" aria-label="Keamanan">'+I.lock+'</button><div class="nxc-head"><h2></h2><p></p><div class="nxc-face"></div></div><div class="nxc-menu" hidden></div><div class="nxc-bar"></div><div class="nxc-pill"></div>';
+  n.onclick=onClick;n.querySelectorAll('video').forEach(v=>v.onplaying=v.onresize=()=>{if(c)videos()});
   const call=c,p=person(c.other);fillPerson(p);
   if(!p?.avatar_url)sb.from('profiles').select('usn,display_name,avatar_url').eq('id',c.other).maybeSingle().then(({data:x})=>{if(x&&c===call)fillPerson(x)});
  }
@@ -4482,13 +4484,13 @@ function videos(){
   if(v.srcObject!==s)v.srcObject=s;
   v.muted=s!==c.remote||!!c.spkOff;
   v.hidden=!s||(!c.video&&s!==c.remote)||(s===local&&c.camOff&&!c.sharing)||(s===remote&&c.remoteCamOff);
-  if(!c.video)v.style.opacity=0;
+  v.style.opacity=c.video&&v.videoWidth?1:0; /* sembunyikan sampai gambar pertama masuk */
   v.style.transform=s===local&&c.facing==='user'&&!c.sharing?'scaleX(-1)':'';
   if(s)v.play().catch(()=>{});
  }
  el('.nxc-me').hidden=!(c.video&&remote&&c.camOff);
  el('.nxc-flip').hidden=!(c.video&&remote&&!c.camOff&&!c.sharing);
- document.getElementById('nxc').classList.toggle('has-video',c.video&&!big.hidden&&!!remote);
+ document.getElementById('nxc').classList.toggle('has-video',c.video&&!big.hidden&&!!remote&&big.videoWidth>0);
 }
 function react(e){
  const n=document.getElementById('nxc');if(!n||!e)return;
