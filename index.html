@@ -877,6 +877,12 @@ html.light .mobile-chat-list .search{background:#efedf6}
 #pinLock input{width:180px;text-align:center;font-size:28px;letter-spacing:10px;padding:12px;border-radius:18px;border:1px solid #a78bfa66;background:#ffffff10;color:#fff}
 #pinLock button{background:none;border:0;color:#a78bfa;font-size:12px}
 </style>
+<style>
+.ct-pic{overflow:hidden;border-radius:50%}.ct-pic img{width:100%;height:100%;object-fit:cover}
+.log-call{display:flex;align-items:center;gap:12px;min-width:210px;padding:10px;border:0;border-radius:12px;background:#0003;color:inherit;font:inherit;text-align:left}
+.log-call>span:first-child{width:42px;height:42px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#ffffff1f}
+.log-call b,.log-call small{display:block}.log-call small{font-size:11px;opacity:.7;margin-top:2px}
+</style>
 </head>
 <body>
 <div id="splash" aria-label="Memuat"><div>✦</div></div>
@@ -1444,7 +1450,7 @@ function renderContacts(){
  const list=data.contacts.filter(c=>(c.name||'').toLowerCase().includes(q)||(c.key||'').toLowerCase().includes(q));
  $('contactsList').innerHTML=list.length?list.map((c,i)=>`
  <div class="contact-row">
-  <div class="chat-avatar" style="${avatarStyle(i)}">${escapeHtml((c.name||'?').charAt(0).toUpperCase())}</div>
+  <div class="chat-avatar ct-pic" style="${avatarStyle(i)}">${c.avatar?'<img alt="" src="'+escapeHtml(c.avatar)+'">':escapeHtml((c.name||'?').charAt(0).toUpperCase())}</div>
   <div class="detail"><strong>${escapeHtml(c.name)}${vb(c)}</strong><small>${escapeHtml(c.key)}</small></div>
   <button class="round-btn" onclick="startContactChat('${escapeHtml(c.key)}')">▣</button>
  </div>`).join(''):'<div class="empty"><div class="empty-art">👥</div><h2>No contacts yet</h2><p>Add a contact using their NEXORA KEY.</p></div>';
@@ -2229,6 +2235,16 @@ async function checkSeen(){
 setInterval(checkSeen,15000);
 function closeDm(){if(recorder){recorder.cancel=true;recorder.stop()}$('dm')?.remove();peer=null;reply=null}
 const urlCache={};
+function specialBody(m,mine){
+ const body=m.body||'';
+ const call=body.match(/^(📹 Panggilan video|📞 Panggilan suara)/);
+ if(call){
+  const video=body.startsWith('📹');
+  return '<button type="button" class="log-call" onclick="event.stopPropagation();startCall('+video+')"><span>'+(video?IC.video:IC.phone)+'</span><span><b>'+(video?'Panggilan video':'Panggilan suara')+'</b><small>'+(mine?'↗ Keluar':'↙ Masuk')+' · ketuk untuk telepon lagi</small></span></button>';
+ }
+ if(body.startsWith('↩ Story: '))return '<div class="dm-quote"><b>'+(mine?'Story teman':'Story kamu')+'</b><br>📷 Status</div>'+escapeHtml(body.slice(9));
+ return null;
+}
 let stick=true;
 function dmStick(){const b=$('dmList');if(b&&stick)b.scrollTop=b.scrollHeight}
 function paintRows(box,list,rows){
@@ -2265,7 +2281,7 @@ async function loadMsgs(){
  const rows=list.map((m,i)=>{
   const urls={};for(const x of [m.image_path,m.audio_path,m.video_path])if(x&&!m.view_once)urls[x]=urlCache[x]?.url;
   const mine=m.sender===me,q=list.find(x=>x.id===m.reply_to),re=Object.values(m.reactions||{});
-  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote"><b>'+escapeHtml(q.sender===me?'Kamu':peer.display_name||peer.usn)+'</b><br>'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+mediaHtml(m,mine,urls)+(m.deleted?'<i>🚫 Pesan dihapus</i>':escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':m.delivered_at?' ✓✓':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
+  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'" id="m'+m.id+'"><div class="bubble" onclick="msgMenu(\''+m.id+'\')">'+(q?'<div class="dm-quote"><b>'+escapeHtml(q.sender===me?'Kamu':peer.display_name||peer.usn)+'</b><br>'+escapeHtml(q.body||'Media')+'</div>':'')+(urls[m.image_path]?'<img class="dm-img" onload="dmStick()" src="'+escapeHtml(urls[m.image_path])+'" alt="Foto">':'')+(urls[m.audio_path]?'<audio controls preload="none" onclick="event.stopPropagation()" src="'+escapeHtml(urls[m.audio_path])+'"></audio>':'')+mediaHtml(m,mine,urls)+(m.deleted?'<i>🚫 Pesan dihapus</i>':specialBody(m,mine)??escapeHtml(m.body).replace(/https:\/\/meet\.jit\.si\/[\w-]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+u+'</a>'))+'<div class="msg-time">'+(m.pinned?'📌 ':'')+(m.edited_at?'diedit ':'')+hm(m.created_at)+(mine?(m.read_at?' <b style="color:#53d5fd">✓✓</b>':m.delivered_at?' ✓✓':' ✓'):'')+'</div>'+(re.length?'<span class="dm-re">'+escapeHtml(re.join(''))+'</span>':'')+'</div></div>';
  });
  paintRows(box,list,rows);
  box.dataset.last=list[list.length-1]?.id||'';
@@ -2464,7 +2480,9 @@ async function refreshStories(){
  if(keys.length){const {error}=await sb.rpc('sync_contacts',{p_keys:keys});if(error)toast('Kontak gagal disimpan: '+error.message)}
  const mine=(await sb.rpc('my_contacts')).data||[];
  const added=mine.filter(c=>!data.contacts.some(x=>x.key===c.key));
- if(added.length){data.contacts.push(...added);save()}
+ let changed=added.length>0;
+ for(const x of data.contacts){const n=mine.find(c=>c.key===x.key);if(n&&(x.avatar!==n.avatar||x.name!==n.name)){x.avatar=n.avatar;x.name=n.name;changed=true}}
+ if(changed){data.contacts.push(...added);save()}
  const {data:r,error}=await sb.rpc('story_feed');
  if(error){$('storyList').innerHTML='<p class="st-none">Story belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
  const paths=r.map(x=>x.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
