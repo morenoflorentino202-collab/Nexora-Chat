@@ -3791,7 +3791,7 @@ viewStory=function(user,i){
 /* CALL: riwayat panggilan asli dari chat */
 async function loadCalls(){
  const box=$('callLog');if(!me||!box)return;
- const {data:r,error}=await sb.from('messages').select('sender,recipient,body,created_at').ilike('body','%meet.jit.si%').order('created_at',{ascending:false}).limit(30);
+ const {data:r,error}=await sb.from('messages').select('sender,recipient,body,created_at').or('body.ilike.*meet.jit.si*,body.ilike.*#nx:*').order('created_at',{ascending:false}).limit(30);
  if(error){box.textContent='Gagal: '+error.message;return}
  box.innerHTML=r.map(m=>{const out=m.sender===me,id=out?m.recipient:m.sender,p=dms.find(x=>x.id===id),video=m.body.startsWith('📹');return '<div class="call-row"><div class="call-icon">'+(video?IC.video:IC.phone)+'</div><div class="detail"><strong>'+escapeHtml(p?.display_name||p?.usn||'Nexora')+vb(p)+'</strong><small>'+(out?'↗ '+L('Keluar','Outgoing'):'↙ '+L('Masuk','Incoming'))+' · '+new Date(m.created_at).toLocaleString(prefs.lang==='id'?'id-ID':'en-GB',{dateStyle:'short',timeStyle:'short'})+'</small></div>'+(p?'<button class="round-btn" onclick="callBack(\''+id+'\','+video+')" aria-label="'+L('Telepon lagi','Call again')+'">'+IC.phone+'</button>':'')+'</div>'}).join('')||'<p class="st-none">'+L('Belum ada panggilan. Mulai dari tombol telepon di dalam chat.','No calls yet. Start one from a chat.')+'</p>';
 }
@@ -4247,7 +4247,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612282030;
+const NEXORA_BUILD=202612282100;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
@@ -4363,6 +4363,238 @@ new MutationObserver(()=>{
  if(cur&&cur.startsWith('m')){const el=document.getElementById(cur);if(!el||!el.getClientRects().length){data[cur].pos=au.currentTime;au.pause()}}
 }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
 scan();
+})();
+</script>
+<style>
+/* CALL Nexora */
+#nxc{position:fixed;inset:0;z-index:2900;background:radial-gradient(circle at 50% 25%,#3b2a73,#14142a 70%);color:#fff;overflow:hidden;text-align:center}
+#nxc video{position:absolute;object-fit:cover;background:#000}
+#nxc .nxc-big{inset:0;width:100%;height:100%}
+#nxc .nxc-small{right:14px;bottom:130px;width:105px;height:150px;border-radius:18px;border:2px solid #ffffff55;z-index:2}
+#nxc video[hidden]{display:none}
+.nxc-head{position:relative;z-index:3;padding:calc(48px + env(safe-area-inset-top)) 20px 0;text-shadow:0 1px 8px #000a}
+.nxc-head h2{margin:14px 0 6px;font:700 23px Outfit,sans-serif}
+.nxc-head p{margin:0;font-size:13px;color:#d5d1ee}
+.nxc-face{width:120px;height:120px;margin:24px auto 0;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-size:46px;background:linear-gradient(135deg,#8b5cf6,#ec4899);box-shadow:0 0 0 10px #8b5cf630,0 0 0 22px #8b5cf615}
+.nxc-face img{width:100%;height:100%;object-fit:cover}
+#nxc.has-video .nxc-face{display:none}
+.nxc-min{position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top));z-index:4;border:0;border-radius:12px;padding:7px 12px;background:#0006;color:#fff}
+.nxc-bar{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));z-index:3;display:flex;justify-content:center;gap:22px}
+.nxc-bar button{border:0;background:none;color:#fff;font-size:11px;padding:0;min-width:62px}
+.nxc-bar b{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 6px;border-radius:22px;background:#ffffff26;font-size:25px;font-weight:400}
+.nxc-bar .off b{background:#fff;color:#14142a}
+.nxc-bar .red b{background:#ef4461}.nxc-bar .green b{background:#22b573}
+#nxc.mini{bottom:auto;height:calc(38px + env(safe-area-inset-top));background:#22b573;cursor:pointer}
+#nxc.mini>*{display:none}
+#nxc.mini .nxc-pill{display:block;padding-top:calc(10px + env(safe-area-inset-top));font-size:13px;font-weight:700}
+.nxc-pill{display:none}
+</style>
+<script>
+/* CALL Nexora: panggilan suara dan video langsung (WebRTC), sinyal lewat Supabase Realtime */
+(()=>{
+const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}
+ /* Server TURN (agar tersambung di jaringan seluler ketat) ditambahkan di sini:
+ ,{urls:'turn:ALAMAT:3478',username:'USER',credential:'SANDI'} */
+];
+const TAG=/ ?#nx:([0-9a-f-]{36})/;
+const RING_MS=45000,seen=new Set();
+let c=null,watching=null;
+
+/* sembunyikan kode panggilan dari tampilan */
+const clean=n=>{if(n.nodeType===3){if(n.data.includes('#nx:'))n.data=n.data.replace(new RegExp(TAG.source,'g'),'')}else if(!/^(SCRIPT|STYLE)$/.test(n.nodeName))n.childNodes.forEach(clean)};
+new MutationObserver(l=>l.forEach(m=>m.type==='characterData'?clean(m.target):m.addedNodes.forEach(clean))).observe(document.body,{childList:true,subtree:true,characterData:true});
+
+/* nada dering */
+let ac,ringTimer;
+function ring(incoming){
+ stopRing();
+ const beep=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=incoming?740:425;g.gain.value=.12;
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+(incoming?.5:1))}catch(e){}
+  if(incoming)navigator.vibrate?.([500,300,500])};
+ beep();ringTimer=setInterval(beep,incoming?1600:3500);
+}
+function stopRing(){clearInterval(ringTimer);navigator.vibrate?.(0)}
+
+const el=s=>document.querySelector('#nxc '+s);
+const status=t=>{if(!c)return;const p=el('.nxc-head p');if(p)p.textContent=t;const q=el('.nxc-pill');if(q)q.textContent='📞 '+t+' · ketuk untuk kembali'};
+const send=(event,payload={})=>c?.ch.send({type:'broadcast',event,payload});
+const person=id=>dms.find(x=>x.id===id)||(peer?.id===id?peer:null);
+const btn=(act,icon,label,cls='')=>'<button type="button" data-a="'+act+'" class="'+cls+'"><b>'+icon+'</b>'+label+'</button>';
+
+function screenUI(){
+ const p=person(c.other),name=p?.display_name||p?.usn||'Nexora';
+ let n=document.getElementById('nxc');
+ if(!n){n=document.createElement('div');n.id='nxc';document.body.appendChild(n);
+  n.innerHTML='<video class="nxc-big" autoplay playsinline hidden></video><video class="nxc-small" autoplay playsinline muted hidden></video><button type="button" class="nxc-min" data-a="mini">⌄ Kecilkan</button><div class="nxc-head"><div class="nxc-face"></div><h2></h2><p></p></div><div class="nxc-bar"></div><div class="nxc-pill"></div>';
+  n.onclick=onClick;
+  n.querySelector('.nxc-face').innerHTML=p?.photo_url?'<img alt="" src="'+escapeHtml(p.photo_url)+'">':escapeHtml(name.charAt(0).toUpperCase());
+  n.querySelector('h2').textContent=name;
+ }
+ el('.nxc-bar').innerHTML=c.state==='incoming'
+  ?btn('reject','✕','Tolak','red')+btn('accept',c.video?'📹':'📞','Terima','green')
+  :btn('mic',c.micOff?'🔇':'🎙','Bisukan',c.micOff?'off':'')+(c.video?btn('cam','📷',c.camOff?'Kamera mati':'Kamera',c.camOff?'off':'')+btn('flip','🔄','Balik'):'')+btn('end','✕','Akhiri','red');
+ videos();
+}
+function videos(){
+ const big=el('.nxc-big'),small=el('.nxc-small');if(!big)return;
+ const local=c.stream&&c.video?c.stream:null,remote=c.live&&c.remote||null;
+ let a=remote,b=local;
+ if(!remote){a=local;b=null}else if(c.swap){a=local;b=remote}
+ for(const [v,s] of [[big,a],[small,b]]){
+  if(v.srcObject!==s)v.srcObject=s;
+  v.muted=s!==c.remote;
+  v.hidden=!s||(!c.video&&s!==c.remote)||(s===local&&c.camOff)||(s===remote&&c.remoteCamOff);
+  if(!c.video)v.style.opacity=0;
+  v.style.transform=s===local&&c.facing==='user'?'scaleX(-1)':'';
+  if(s)v.play().catch(()=>{});
+ }
+ document.getElementById('nxc').classList.toggle('has-video',c.video&&!big.hidden);
+}
+function onClick(e){
+ const n=document.getElementById('nxc');
+ if(n.classList.contains('mini')){n.classList.remove('mini');return}
+ if(e.target.classList.contains('nxc-small')){c.swap=!c.swap;videos();return}
+ const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
+ if(a==='mini')n.classList.add('mini');
+ else if(a==='accept')accept();
+ else if(a==='reject'){send('reject');finish('Panggilan ditolak')}
+ else if(a==='end'){send('end');finish('Panggilan berakhir')}
+ else if(a==='mic'){c.micOff=!c.micOff;c.stream?.getAudioTracks().forEach(t=>t.enabled=!c.micOff);screenUI()}
+ else if(a==='cam'){c.camOff=!c.camOff;c.stream?.getVideoTracks().forEach(t=>t.enabled=!c.camOff);send('state',{camOff:c.camOff});screenUI()}
+ else if(a==='flip')flip();
+}
+async function flip(){
+ const call=c;if(!call?.stream||call.flipping)return;call.flipping=true;
+ const want=call.facing==='user'?'environment':'user',old=call.stream.getVideoTracks()[0];
+ const open=f=>navigator.mediaDevices.getUserMedia({video:{facingMode:f}}).then(s=>s.getVideoTracks()[0]);
+ old.stop();let track;
+ try{track=await open(want);call.facing=want}catch(e){toast('Kamera tidak bisa dibalik');track=await open(call.facing).catch(()=>null)}
+ call.flipping=false;
+ if(!track)return;
+ if(c!==call){track.stop();return}
+ track.enabled=!call.camOff;
+ call.stream.removeTrack(old);call.stream.addTrack(track);
+ await call.pc?.getSenders().find(s=>s.track===old)?.replaceTrack(track);
+ el('.nxc-big').srcObject=null;el('.nxc-small').srcObject=null;videos();
+}
+async function media(video){
+ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user'}:false});
+}
+const mediaError=e=>toast(e.name==='NotAllowedError'?'Izinkan mikrofon'+' dan kamera untuk Nexora di pengaturan HP.':'Mikrofon/kamera tidak bisa dipakai ('+e.name+')');
+
+function makePeer(){
+ const call=c,pc=new RTCPeerConnection({iceServers:ICE});
+ call.pc=pc;call.remote=new MediaStream();
+ call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
+ pc.onicecandidate=e=>{if(e.candidate&&c===call)send('ice',e.candidate.toJSON())};
+ pc.ontrack=e=>{call.remote.addTrack(e.track);if(c===call)videos()};
+ pc.onconnectionstatechange=()=>{
+  if(c!==call)return;
+  const s=pc.connectionState;
+  if(s==='connected'){
+   clearTimeout(call.timeout);clearTimeout(call.lost);call.live=true;stopRing();
+   call.since=call.since||Date.now();
+   clearInterval(call.clock);call.clock=setInterval(()=>status(mmss(Math.floor((Date.now()-call.since)/1000))),1000);
+   status(mmss(0));videos();
+  }else if(s==='disconnected'||s==='failed'){
+   clearInterval(call.clock);status('Menyambungkan ulang...');
+   clearTimeout(call.lost);call.lost=setTimeout(()=>{if(c===call){send('end');finish(call.since?'Koneksi terputus':'Tidak bisa tersambung (mungkin butuh server TURN)')}},12000);
+  }
+ };
+}
+async function addIce(){
+ if(!c.pc?.remoteDescription)return;
+ for(const x of c.ice.splice(0))await c.pc.addIceCandidate(x).catch(()=>{});
+}
+function join(id,other,video,out){
+ const ch=sb.channel('nx-call:'+id);
+ const call=c={id,ch,other,video,out,state:out?'calling':'joining',ice:[],facing:'user'};
+ const on=(event,fn)=>ch.on('broadcast',{event},({payload})=>{if(c===call)fn(payload||{})});
+ on('hello',()=>{if(out&&call.state==='calling'){send('alive');status('Berdering...')}});
+ on('alive',()=>{if(!out&&call.state==='joining'){call.state='incoming';clearInterval(call.hello);clearTimeout(call.timeout);call.timeout=setTimeout(()=>finish('Panggilan tak terjawab'),RING_MS);screenUI();status(video?'Panggilan video masuk':'Panggilan suara masuk');ring(true)}});
+ on('accept',async()=>{
+  if(!out||call.state!=='calling')return;
+  call.state='active';stopRing();clearTimeout(call.timeout);status('Menghubungkan...');
+  call.timeout=setTimeout(()=>{send('end');finish('Tidak bisa tersambung (mungkin butuh server TURN)')},30000);
+  makePeer();await call.pc.setLocalDescription(await call.pc.createOffer());send('offer',call.pc.localDescription.toJSON());
+ });
+ on('offer',async d=>{
+  if(out||!call.pc)return;
+  await call.pc.setRemoteDescription(d);await call.pc.setLocalDescription(await call.pc.createAnswer());
+  send('answer',call.pc.localDescription.toJSON());addIce();
+ });
+ on('answer',async d=>{if(out&&call.pc){await call.pc.setRemoteDescription(d);addIce()}});
+ on('ice',d=>{call.ice.push(d);addIce()});
+ on('state',d=>{call.remoteCamOff=d.camOff;videos()});
+ on('reject',()=>{if(out)finish('Panggilan ditolak')});
+ on('busy',()=>{if(out)finish('Sedang dalam panggilan lain')});
+ on('end',()=>finish('Panggilan berakhir'));
+ return call;
+}
+function finish(message){
+ const call=c;if(!call)return;c=null;
+ stopRing();clearInterval(call.clock);clearInterval(call.hello);clearTimeout(call.timeout);clearTimeout(call.lost);
+ call.stream?.getTracks().forEach(t=>t.stop());call.pc?.close();
+ document.getElementById('nxc')?.remove();
+ setTimeout(()=>sb.removeChannel(call.ch),600);
+ if(call.state!=='joining'&&message)toast(message);
+}
+startCall=async function(video){
+ if(c){document.getElementById('nxc')?.classList.remove('mini');return}
+ if(!peer)return;
+ const to=peer.id,id=crypto.randomUUID();
+ let stream;try{stream=await media(video)}catch(e){mediaError(e);return}
+ if(c){stream.getTracks().forEach(t=>t.stop());return}
+ const call=join(id,to,video,true);call.stream=stream;seen.add(id);
+ screenUI();status('Memanggil...');ring(false);
+ call.timeout=setTimeout(()=>{send('end');finish('Tidak dijawab')},RING_MS);
+ call.ch.subscribe(async s=>{
+  if(s!=='SUBSCRIBED'||c!==call||call.posted)return;
+  call.posted=true;
+  if(!await postMsg(to,{body:(video?'📹 Panggilan video':'📞 Panggilan suara')+' #nx:'+id}))finish();
+ });
+};
+async function accept(){
+ const call=c;if(!call||call.state!=='incoming')return;
+ stopRing();call.state='accepting';
+ let stream;try{stream=await media(call.video)}catch(e){mediaError(e);if(c===call){send('reject');finish()}return}
+ if(c!==call){stream.getTracks().forEach(t=>t.stop());return}
+ call.stream=stream;call.state='active';clearTimeout(call.timeout);
+ makePeer();screenUI();status('Menghubungkan...');
+ call.timeout=setTimeout(()=>{send('end');finish('Tidak bisa tersambung')},30000);
+ send('accept');
+}
+/* panggilan masuk */
+function incoming(m){
+ const id=m?.body?.match(TAG)?.[1];
+ if(!id||m.recipient!==me||seen.has(id)||Date.now()-new Date(m.created_at)>120000)return;
+ seen.add(id);
+ if(c){ /* sedang menelepon: beri tahu penelepon */
+  const ch=sb.channel('nx-call:'+id);
+  ch.subscribe(s=>{if(s==='SUBSCRIBED'){ch.send({type:'broadcast',event:'busy',payload:{}});setTimeout(()=>sb.removeChannel(ch),1500)}});
+  return;
+ }
+ const call=join(id,m.sender,m.body.startsWith('📹'),false);
+ call.ch.subscribe(s=>{
+  if(s!=='SUBSCRIBED'||c!==call||call.state!=='joining')return;
+  send('hello');clearInterval(call.hello);call.hello=setInterval(()=>send('hello'),1500);
+ });
+ /* panggilan lama (penelepon sudah pergi) dibuang diam-diam */
+ call.timeout=setTimeout(()=>{if(c===call&&call.state==='joining')finish()},8000);
+}
+async function poll(){
+ if(!sb||!me)return;
+ const {data}=await sb.from('messages').select('sender,recipient,body,created_at').eq('recipient',me).ilike('body','%#nx:%').order('created_at',{ascending:false}).limit(1);
+ data?.forEach(incoming);
+}
+setInterval(()=>{
+ if(!sb||!me){return}
+ if(watching!==me){watching=me;sb.channel('nx-ring').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'recipient=eq.'+me},p=>incoming(p.new)).subscribe()}
+},1000);
+setInterval(()=>{if(!document.hidden)poll()},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+addEventListener('pagehide',()=>{if(c)send('end')});
 })();
 </script>
 </body>
