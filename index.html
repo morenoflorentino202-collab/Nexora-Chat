@@ -4815,5 +4815,45 @@ async function toggleHidden(i){
 }
 document.getElementById('storyRow').insertAdjacentHTML('beforebegin','<button type="button" class="action-btn" style="width:100%;margin-bottom:12px" onclick="storyPrivacy()">🔒 Privasi story</button>');
 </script>
+<script>
+/* CONTROL CENTER: aktivitas, story, grup, mode pemeliharaan */
+async function admCall(name,args){const {data:r,error}=await sb.rpc(name,args);if(error){toast('Gagal: '+error.message);return null}return r??true}
+const admItem=(title,sub,fn)=>'<div class="set-row"><div class="set-text"><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(sub)+'</small></div>'+(fn?'<button class="action-btn" onclick="'+fn+'">Hapus</button>':'')+'</div>';
+async function admActivity(){
+ const r=await admCall('adm_activity');if(!r)return;
+ const max=Math.max(1,...r.map(x=>Number(x.msgs)));
+ adminPage('Aktivitas 7 hari',r.map(x=>'<div style="margin:12px 0"><small>'+x.day+' · '+Number(x.msgs)+' pesan · '+Number(x.signups)+' akun baru</small><div style="height:10px;border-radius:5px;background:#8b5cf6;width:'+Math.max(2,x.msgs/max*100)+'%"></div></div>').join(''),true);
+}
+async function admStories(){
+ const r=await admCall('adm_stories');if(!r)return;
+ const paths=r.map(x=>x.image_path).filter(Boolean),urls={};
+ if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,600)).data?.forEach(x=>urls[x.path]=x.signedUrl);
+ adminPage('Story aktif',r.map(x=>(urls[x.image_path]?'<img alt="" style="max-width:100%;max-height:200px;border-radius:12px" src="'+escapeHtml(urls[x.image_path])+'">':'')+admItem(x.name,x.body||'Foto',"admDelStory('"+x.id+"')")).join('')||'<p>Belum ada story</p>',true);
+}
+async function admDelStory(id){if(confirm('Hapus story ini?')&&await admCall('adm_delete_story',{p_id:id}))admStories()}
+async function admGroups(){
+ const r=await admCall('adm_groups');if(!r)return;
+ adminPage('Kelola grup',r.map(x=>admItem(x.name,x.members+' anggota',"admDelGroup('"+x.id+"')")).join('')||'<p>Belum ada grup</p>',true);
+}
+async function admDelGroup(id){if(confirm('Hapus grup beserta semua pesannya? Tidak bisa dibatalkan.')&&await admCall('adm_delete_group',{p_id:id}))admGroups()}
+function maintPage(){
+ adminPage('Mode pemeliharaan','<textarea class="compose-input adm-input" id="mtText" rows="3" maxlength="200" placeholder="Pesan untuk pengguna"></textarea><button class="action-btn primary adm-btn" onclick="setMaint($(\'mtText\').value.trim()||\'Nexora sedang diperbaiki.\')">Nyalakan</button><button class="action-btn adm-btn" onclick="setMaint(\'\')">Matikan</button>',true);
+}
+async function setMaint(text){if(await admCall('adm_set_maintenance',{p_text:text}))toast(text?'Pemeliharaan dinyalakan':'Pemeliharaan dimatikan')}
+async function checkMaint(){
+ if(!sb||!me||document.hidden)return;
+ const {data:text,error}=await sb.rpc('get_maintenance');if(error)return;
+ let v=document.getElementById('maint');
+ if(!text||isStaff()){v?.remove();return}
+ if(!v){v=document.createElement('div');v.id='maint';v.style.cssText='position:fixed;inset:0;z-index:4000;display:grid;place-content:center;padding:32px;text-align:center;background:#14142a;color:#fff';document.body.appendChild(v)}
+ v.textContent='🛠️ '+text;
+}
+setInterval(checkMaint,30000);setTimeout(checkMaint,4000);
+const adminBeforeNew=openAdmin;
+openAdmin=async function(){
+ await adminBeforeNew();
+ $('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow('📊','Aktivitas 7 hari','Pesan dan akun baru per hari','admActivity()')+admRow('🖼️','Moderasi Story','Lihat dan hapus story','admStories()')+admRow('👥','Kelola Grup','Hapus grup bermasalah','admGroups()')+(data.role==='owner'?admRow('🛠️','Mode Pemeliharaan','Tutup aplikasi sementara','maintPage()'):''));
+};
+</script>
 </body>
 </html>
