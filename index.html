@@ -458,6 +458,12 @@ try{
 html.bigtext .message .bubble{font-size:15px}
 </style>
 <style>
+.nx-rain{display:inline-block;position:relative;width:18px;height:18px;margin-left:5px;vertical-align:-4px;flex:none;background:conic-gradient(#ff3b6b,#ff9f1c,#ffe600,#2ee66b,#19c8ff,#7a5cff,#ff4fd8,#ff3b6b);clip-path:polygon(50% 0,63% 10%,79% 7%,85% 22%,98% 31%,93% 47%,100% 62%,88% 73%,85% 90%,68% 90%,55% 100%,41% 91%,24% 95%,16% 80%,1% 72%,7% 55%,0 39%,13% 27%,15% 10%,32% 10%);animation:nxRain 3s linear infinite}
+.nx-rain::after{content:'';position:absolute;left:6px;top:4px;width:4px;height:7px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);filter:drop-shadow(0 0 1px #0008)}
+@keyframes nxRain{to{filter:hue-rotate(360deg)}}
+.badge-tabs{display:flex;gap:8px;margin-bottom:12px}
+.badge-tabs button{flex:1;padding:12px;border:1px solid #a78bfa40;border-radius:14px;background:#8b5cf621;color:inherit;font-weight:700}
+.badge-tabs button.on{background:linear-gradient(110deg,#8b5cf6,#d946ef);color:#fff}
 .nx-badge{width:16px;height:16px;vertical-align:-3px;margin-left:5px}
 .ch-pic{width:52px;height:52px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#8b5cf6,#22d3ee)}
 #channelView{position:fixed;inset:0;z-index:17;background:var(--bg);display:flex;flex-direction:column}
@@ -1097,8 +1103,11 @@ html.light .mobile-chat-list .search{background:#efedf6}
 <div class="toast" id="toast"></div>
 
 <script>
-var verifiedSet=new Set();
-function vb(x){return x&&(verifiedSet.has(x.id)||verifiedSet.has(x.key))?BADGE:''}
+var badgeMap=new Map();
+const RAINBOW='<i class="nx-rain" role="img" aria-label="Terverifikasi Pelangi"></i>';
+function badgeIcon(style){return style==='rainbow'?RAINBOW:BADGE}
+function vb(x){const st=x&&(badgeMap.get('account:'+x.id)||badgeMap.get('key:'+x.key));return st?badgeIcon(st):''}
+function chb(c){return c.verified?badgeIcon(badgeMap.get('channel:'+c.id)):''}
 const $=id=>document.getElementById(id);
 let STORAGE='nexora_prototype_v2';
 const SUPABASE_URL = 'https://cogczsmwbczvuihrthxi.supabase.co';
@@ -1349,7 +1358,7 @@ function updateProfile(){
  $('sideName').textContent=data.name;
  $('sideAvatar').innerHTML=avatarHtml();
  $('settingAvatar').innerHTML=avatarHtml();
- $('setName').textContent=data.name;
+ $('setName').innerHTML=escapeHtml(data.name)+vb({key:data.key});
  $('setUser').textContent='@'+data.username;
 }
 function switchPage(name){
@@ -1931,7 +1940,7 @@ async function loadChannels(){
  if(request!==channelRequest)return;
  if(error){$('channelList').innerHTML='<p class="st-none">Saluran belum bisa dimuat: '+escapeHtml(error.message)+'</p>';return}
  channels=list;
- $('channelList').innerHTML=list.length?list.map(c=>'<button class="st-item" onclick="openChannel(\''+c.id+'\')">'+chPic(c)+'<span><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about||'Saluran Nexora')+'</small></span></button>').join(''):'<p class="st-none">'+(q?'Saluran tidak ditemukan':'Belum ada saluran')+'</p>';
+ $('channelList').innerHTML=list.length?list.map(c=>'<button class="st-item" onclick="openChannel(\''+c.id+'\')">'+chPic(c)+'<span><strong>'+escapeHtml(c.name)+(chb(c))+'</strong><small>'+escapeHtml(c.about||'Saluran Nexora')+'</small></span></button>').join(''):'<p class="st-none">'+(q?'Saluran tidak ditemukan':'Belum ada saluran')+'</p>';
 }
 function newChannel(){
  openPanel('Buat Saluran','Maksimal 5 saluran per akun.','<input id="chName" maxlength="40" placeholder="Nama saluran"><textarea id="chAbout" maxlength="200" placeholder="Deskripsi"></textarea><button class="action-btn primary" style="width:100%;margin-top:12px" onclick="createChannel()">Buat</button>');
@@ -1952,7 +1961,7 @@ async function openChannel(id){
  if(error){toast('Gagal: '+error.message);return}
  closeChannel();
  const v=document.createElement('div');v.id='channelView';
- v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1;display:flex;align-items:center;gap:10px;font-size:16px" onclick="channelInfo(\''+id+'\')">'+chPic(c,'ch-mini')+escapeHtml(c.name)+(c.verified?BADGE:'')+'</span><button onclick="shareChannel(\''+id+'\')" aria-label="Bagikan link">🔗</button>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map((p,i)=>dayChip(posts,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+hm(p.created_at)+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button><span style="flex:1;display:flex;align-items:center;gap:10px;font-size:16px" onclick="channelInfo(\''+id+'\')">'+chPic(c,'ch-mini')+escapeHtml(c.name)+(chb(c))+'</span><button onclick="shareChannel(\''+id+'\')" aria-label="Bagikan link">🔗</button>'+(mine||isStaff()?'<button onclick="removeChannel(\''+id+'\')">🗑</button>':'')+'</div><div class="ch-posts">'+(posts.length?posts.reverse().map((p,i)=>dayChip(posts,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>'+hm(p.created_at)+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join(''):'<p class="st-none">Belum ada postingan</p>')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis postingan..."><button class="send-btn" onclick="sendPost(\''+id+'\')">➤</button></div>':'');
  document.body.appendChild(v);
 }
 function closeChannel(){$('channelView')?.remove()}
@@ -1987,7 +1996,7 @@ function openAdmin(){
  const owner=data.role==='owner';
  adminPage(owner?'Owner Control Center':'Admin Panel',
   admRow('💎','Give Subs','Beri atau cabut langganan permanen',"admUserPage('subs')")+
-  (owner?admRow(BADGE,'Channel Verified','Beri atau cabut centang biru',"admChannelPage('verify')")+admRow('🛡️','Admin','Angkat atau cabut admin',"admUserPage('admin')"):'')+
+  (owner?admRow('🛡️','Admin','Angkat atau cabut admin',"admUserPage('admin')"):'')+
   admRow('🗑️','Kelola Saluran','Cari dan hapus saluran',"admChannelPage('delete')"));
 }
 let admMode='';
@@ -2026,7 +2035,7 @@ async function admSearchChannel(){
  else if(q)query=query.ilike('name','%'+q.replace(/[\\%_]/g,'\\$&')+'%');
  const {data:list,error}=await query;
  if(error){toast('Gagal: '+error.message);return}
- $('admChannels').innerHTML=list.length?list.map(c=>'<div class="ch-post"><strong>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</strong><small>'+escapeHtml(c.about)+'</small>'+(admMode==='verify'
+ $('admChannels').innerHTML=list.length?list.map(c=>'<div class="ch-post"><strong>'+escapeHtml(c.name)+(chb(c))+'</strong><small>'+escapeHtml(c.about)+'</small>'+(admMode==='verify'
   ?'<button class="action-btn adm-btn" onclick="verifyChannel(\''+c.id+'\','+!c.verified+')">'+(c.verified?'Cabut centang biru':'Beri centang biru')+'</button>'
   :'<button class="action-btn adm-btn" onclick="admDelete(\''+c.id+'\')">Hapus saluran</button>')+'</div>').join(''):'<p class="st-none">Saluran tidak ditemukan</p>';
 }
@@ -2133,7 +2142,7 @@ async function channelInfo(id){
  const mine=c.owner_id===uid;
  const row=(i,t,f,cls)=>'<button class="pv-row '+(cls||'')+'" onclick="'+f+'"><span>'+i+'</span><div>'+t+'</div></button>';
  const v=document.createElement('div');v.id='chInfo';
- v.innerHTML='<div class="pv-head"><button onclick="closeInfo()">←</button>Info Saluran</div><div class="pv-body ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran publik · '+Number(count)+' pengikut</small><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat pada '+new Date(c.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small>'
+ v.innerHTML='<div class="pv-head"><button onclick="closeInfo()">←</button>Info Saluran</div><div class="pv-body ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(chb(c))+'</h2><small>Saluran publik · '+Number(count)+' pengikut</small><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat pada '+new Date(c.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small>'
  +(mine?row('📷','Ganti foto saluran<input type="file" id="chFile" accept="image/*" hidden onchange="channelPhoto(this)">',"$('chFile').click()")+row('✎','Ubah nama dan deskripsi','editChannel()'):row(followed?'✓':'＋',followed?'Berhenti mengikuti':'Ikuti saluran','followChannel('+followed+')'))
  +row('🔗','Bagikan tautan saluran',"shareChannel('"+c.id+"')")+row('🔍','Cari di saluran','findPost()')
  +(mine||isStaff()?row('🗑','Hapus saluran',"deleteFromInfo()",'ci-danger'):'')+'</div>';
@@ -2655,7 +2664,7 @@ openChannel=async function(id){
  const n=(await sb.rpc('channel_followers',{p_channel:id})).data||0;
  closeChannel();
  const list=posts.slice().reverse(),v=document.createElement('div');v.id='channelView';
- v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button>'+chPic(c,'ch-mini')+'<span class="dm-name" onclick="channelInfo(\''+id+'\')">'+escapeHtml(c.name)+(c.verified?BADGE:'')+'<small>'+Number(n)+' pengikut</small></span><button onclick="shareChannel(\''+id+'\')" aria-label="Tautan">🔗</button><button onclick="channelInfo(\''+id+'\')" aria-label="Info">⋮</button></div><div class="ch-posts"><div class="day-chip ch-note">Saluran ini publik: semua pengguna Nexora bisa melihatnya.</div>'+list.map((p,i)=>dayChip(list,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>👁 '+Number(p.views)+' · '+hm(p.created_at)+(mine?' ✓':'')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join('')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis info"><button class="send-btn" onclick="sendPost(\''+id+'\')">'+IC.send+'</button></div>':'');
+ v.innerHTML='<div class="pv-head"><button onclick="closeChannel()">←</button>'+chPic(c,'ch-mini')+'<span class="dm-name" onclick="channelInfo(\''+id+'\')">'+escapeHtml(c.name)+(chb(c))+'<small>'+Number(n)+' pengikut</small></span><button onclick="shareChannel(\''+id+'\')" aria-label="Tautan">🔗</button><button onclick="channelInfo(\''+id+'\')" aria-label="Info">⋮</button></div><div class="ch-posts"><div class="day-chip ch-note">Saluran ini publik: semua pengguna Nexora bisa melihatnya.</div>'+list.map((p,i)=>dayChip(list,i)+'<div class="ch-post">'+escapeHtml(p.body)+'<small>👁 '+Number(p.views)+' · '+hm(p.created_at)+(mine?' ✓':'')+'</small>'+(mine||isStaff()?'<button onclick="removePost(\''+p.id+'\',\''+id+'\')">Hapus</button>':'')+'</div>').join('')+'</div>'+(mine?'<div class="ch-send"><input class="compose-input" id="postText" maxlength="1000" placeholder="Tulis info"><button class="send-btn" onclick="sendPost(\''+id+'\')">'+IC.send+'</button></div>':'');
  document.body.appendChild(v);
  v.querySelector('.ch-posts').scrollTop=1e9;
 };
@@ -2670,7 +2679,7 @@ channelInfo=async function(id){
  const v=document.createElement('div');v.id='chInfo';
  const btn=(i,t,a)=>'<button onclick="'+a+'">'+i+'<small>'+t+'</small></button>';
  const row=(i,t,a,k)=>'<button class="pv-row '+(k||'')+'" onclick="'+a+'"><span>'+i+'</span><div>'+t+'</div></button>';
- v.innerHTML='<div class="ci-top"><button onclick="closeInfo()">←</button></div><div class="ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(c.verified?BADGE:'')+'</h2><small>Saluran · '+Number(n)+' pengikut</small><div class="ci-actions">'+btn('↗','Bagikan',"shareChannel('"+id+"')")+btn(IC.search,'Cari','findPost()')+(mine?btn('✎','Ubah','editChannel()'):btn(followed?'✓':'＋',followed?'Diikuti':'Ikuti','followChannel('+followed+')'))+'</div></div>'
+ v.innerHTML='<div class="ci-top"><button onclick="closeInfo()">←</button></div><div class="ci-center">'+chPic(c,'ci-pic')+'<h2>'+escapeHtml(c.name)+(chb(c))+'</h2><small>Saluran · '+Number(n)+' pengikut</small><div class="ci-actions">'+btn('↗','Bagikan',"shareChannel('"+id+"')")+btn(IC.search,'Cari','findPost()')+(mine?btn('✎','Ubah','editChannel()'):btn(followed?'✓':'＋',followed?'Diikuti':'Ikuti','followChannel('+followed+')'))+'</div></div>'
  +'<div class="ci-card"><p>'+escapeHtml(c.about||'Belum ada deskripsi')+'</p><small>Dibuat '+new Date(c.created_at).toLocaleDateString((prefs.lang==='id'?'id-ID':'en-GB'))+'</small></div>'
  +(mine?'<div class="ci-card">'+row('📷','Ganti foto saluran<input type="file" id="chFile" accept="image/*" hidden onchange="channelPhoto(this)">',"$('chFile').click()")+'</div>':'')
  +'<div class="ci-card"><small>'+Number(n)+' pengikut</small>'+row('🔗','Tautan saluran',"shareChannel('"+id+"')")+(mine?'<div class="gm-row"><span class="chat-avatar dm-pic">'+avatarHtml()+'</span><span>Kamu</span><em>Pemilik</em></div>':'')+people.map(p=>'<div class="gm-row">'+pic(p)+'<span>'+escapeHtml(p.display_name||p.usn)+'</span></div>').join('')+'<p><small>Hanya pengikut di kontakmu yang tampil.</small></p></div>'
@@ -3913,35 +3922,65 @@ async function partnerDone(id){const {error}=await sb.rpc('partner_report_done',
 applyPrefs();
 applyChatPrefs();
 translateUI();
-/* CENTANG BIRU NOMOR: hanya owner yang bisa mengatur dari Control Center */
+/* CENTANG (Biru & Pelangi): akun dan saluran, hanya owner */
+let badgeList=[],badgeTabNow='channel';
 async function loadVerified(){
- const {data:r,error}=await sb.rpc('verified_list');
+ const {data:r,error}=await sb.rpc('badge_list');
  if(error)return;
- verifiedSet=new Set(r.flatMap(x=>[x.user_id,x.nexora_key]));
- renderChats();renderContacts();
+ badgeList=r||[];
+ badgeMap=new Map();
+ badgeList.forEach(x=>{badgeMap.set(x.kind+':'+x.target_id,x.style);if(x.nexora_key)badgeMap.set('key:'+x.nexora_key,x.style)});
+ updateProfile();renderChats();renderContacts();loadChannels();
+ if($('badgeRows'))drawBadgeList();
 }
 const startBeforeBadge=startDm;
 startDm=async function(){await startBeforeBadge();loadVerified()};
 const adminBeforeBadge=openAdmin;
 openAdmin=async function(){
  await adminBeforeBadge();
- if(data.role==='owner')$('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow(BADGE,'Centang Biru Nomor','Beri atau cabut centang pengguna','badgePage()'));
+ if(data.role==='owner')$('adminView')?.querySelector('.adm-body').insertAdjacentHTML('afterbegin',admRow(BADGE,'Centang Biru','Channel dan Account','badgePage()'));
 };
-function badgePage(){
- adminPage('Centang Biru Nomor','<input class="compose-input adm-input" id="badgeKey" placeholder="Nexora Key: NX-ABCD-1234" maxlength="12"><button class="action-btn primary adm-btn" onclick="setBadge(true)">Beri centang biru</button><button class="action-btn adm-btn" onclick="setBadge(false)">Cabut centang biru</button>',true);
+function badgeButtons(kind,id,has){
+ const call=style=>"setBadge('"+kind+"','"+escapeHtml(String(id))+"',"+style+")";
+ return '<button class="action-btn adm-btn" onclick="'+call("'blue'")+'">'+BADGE+' Biru</button><button class="action-btn adm-btn" onclick="'+call("'rainbow'")+'">'+RAINBOW+' Pelangi</button>'+(has?'<button class="action-btn adm-btn" onclick="'+call('null')+'">Cabut centang</button>':'');
 }
-async function setBadge(on){
- const key=$('badgeKey').value.trim().toUpperCase();
- const {error}=await sb.rpc('owner_set_verified',{p_key:key,p_on:on});
+function badgePage(tab){
+ if(data.role!=='owner')return;
+ badgeTabNow=tab||badgeTabNow;
+ const ch=badgeTabNow==='channel';
+ const t=(id,label)=>'<button class="'+(badgeTabNow===id?'on':'')+'" onclick="badgePage(\''+id+'\')">'+label+'</button>';
+ adminPage('Centang Biru','<div class="badge-tabs">'+t('channel','Channel')+t('account','Account')+'</div><input class="compose-input adm-input" id="badgeQuery" placeholder="'+(ch?'Nama atau link saluran':'Nexora Key: NX-ABCD-1234')+'"><button class="action-btn primary adm-btn" onclick="'+(ch?'findBadgeChannel()':'pickBadgeAccount()')+'">'+(ch?'Cari saluran':'Pilih akun')+'</button><div id="badgeFound"></div><h3>Daftar bercentang</h3><div id="badgeRows"></div>',true);
+ drawBadgeList();
+}
+function drawBadgeList(){
+ const rows=badgeList.filter(x=>x.kind===badgeTabNow);
+ $('badgeRows').innerHTML=rows.length?rows.map(x=>'<div class="ch-post"><strong>'+escapeHtml(x.name||'Tanpa nama')+badgeIcon(x.style)+'</strong><small>'+escapeHtml(x.nexora_key||'Saluran')+'</small>'+badgeButtons(x.kind,x.target_id,true)+'</div>').join(''):'<p class="st-none">Belum ada</p>';
+}
+async function findBadgeChannel(){
+ const q=$('badgeQuery').value.trim(),id=q.match(UUID);
+ if(!q)return;
+ let query=sb.from('channels').select('id,name,verified').limit(20);
+ query=id?query.eq('id',id[0]):query.ilike('name','%'+q.replace(/[\\%_]/g,'\\$&')+'%');
+ const {data:r,error}=await query;
  if(error){toast('Gagal: '+error.message);return}
- toast('Tersimpan');loadVerified();
+ $('badgeFound').innerHTML=r.length?r.map(c=>'<div class="ch-post"><strong>'+escapeHtml(c.name)+chb(c)+'</strong>'+badgeButtons('channel',c.id,c.verified)+'</div>').join(''):'<p class="st-none">Saluran tidak ditemukan</p>';
+}
+function pickBadgeAccount(){
+ const key=$('badgeQuery').value.trim().toUpperCase();
+ if(!/^NX-[A-Z]{4}-\d{4}$/.test(key)){toast('Format key: NX-ABCD-1234');return}
+ $('badgeFound').innerHTML='<div class="ch-post"><strong>'+key+'</strong>'+badgeButtons('account',key,badgeMap.has('key:'+key))+'</div>';
+}
+async function setBadge(kind,id,style){
+ const {error}=await sb.rpc('owner_set_badge',{p_kind:kind,p_target:id,p_style:style});
+ if(error){toast('Gagal: '+error.message);return}
+ toast('Tersimpan');$('badgeFound').innerHTML='';loadVerified();
 }
 startNexora();
 
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612280002;
+const NEXORA_BUILD=202612280003;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
