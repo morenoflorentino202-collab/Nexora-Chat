@@ -4885,6 +4885,7 @@ function restartApp(){
 }
 async function checkMaint(){
  if(!sb||!me||document.hidden)return;
+ checkRestart();
  const {data:text,error}=await sb.rpc('get_maintenance');if(error)return;
  maintOn=!!text;
  askRestart(!!text);
@@ -4959,8 +4960,8 @@ async function reportCenter(tab=rcTab){
   html=(await rcList('user_report_list')).map(x=>rcCard(x.name||L('Akun','Account'),x.reason||'',[[view,()=>rcView(x.name||'Akun','<p>'+escapeHtml(x.reason||'-')+'</p>')],[prof,()=>rcProfile(x.name)],[dismiss,()=>rcRun('user_report_done',{p_id:x.id})]])).join('');
   html+=(await rcList('partner_reports')).map(x=>rcCard('@'+x.a+' ↔ @'+x.b,L('Laporan chat acak','Random chat report'),[[view,()=>rcView('Chat',(x.messages||[]).map(m=>'<p><b>@'+escapeHtml(m.from)+'</b>: '+escapeHtml(m.body)+'</p>').join('')||'-')],[dismiss,()=>rcRun('partner_report_done',{p_room:x.id})],['👤 @'+escapeHtml(x.a),()=>rcProfile(x.a)],['👤 @'+escapeHtml(x.b),()=>rcProfile(x.b)]])).join('');
  }
- if(tab===2)html=(await rcList('adm_groups')).map(x=>rcCard(x.name,x.members+L(' anggota',' members'),[[view,()=>rcMembers(x.id,x.name)],[del,()=>rcRun('adm_delete_group',{p_id:x.id},L('Hapus grup dan semua pesannya?','Delete this group and all messages?')),'del']])).join('');
- if(tab===3)html=(await rcList('adm_stories')).map(x=>rcCard(x.name,x.body||L('Foto','Photo'),[[view,async()=>{const u=x.image_path&&(await sb.storage.from('chat').createSignedUrl(x.image_path,600)).data?.signedUrl;rcView(x.name,(u?'<img class="rc-img" alt="" src="'+escapeHtml(u)+'">':'')+'<p>'+escapeHtml(x.body||'')+'</p>')}],[prof,()=>rcProfile(x.name)],[del,()=>rcRun('adm_delete_story',{p_id:x.id},L('Hapus story ini?','Delete this story?')),'del']])).join('');
+ if(tab===2)html=(await rcReported('group','adm_groups')).map(x=>rcCard(x.name,x.members+L(' anggota · ',' members · ')+x.total+L(' laporan',' reports'),[[view,()=>rcMembers(x.id,x.name)],[dismiss,()=>rcRun('adm_report_done',{p_kind:'group',p_target:x.id})],[del,()=>rcRun('adm_delete_group',{p_id:x.id},L('Hapus grup dan semua pesannya?','Delete this group and all messages?')),'del']])).join('');
+ if(tab===3)html=(await rcReported('story','adm_stories')).map(x=>rcCard(x.name,(x.body||L('Foto','Photo'))+' · '+x.total+L(' laporan',' reports'),[[dismiss,()=>rcRun('adm_report_done',{p_kind:'story',p_target:x.id})],[view,async()=>{const u=x.image_path&&(await sb.storage.from('chat').createSignedUrl(x.image_path,600)).data?.signedUrl;rcView(x.name,(u?'<img class="rc-img" alt="" src="'+escapeHtml(u)+'">':'')+'<p>'+escapeHtml(x.body||'')+'</p>')}],[prof,()=>rcProfile(x.name)],[del,()=>rcRun('adm_delete_story',{p_id:x.id},L('Hapus story ini?','Delete this story?')),'del']])).join('');
  if(rcTab!==tab)return;
  adminPage(L('Pusat Laporan','Report center'),'<div class="rc-tabs">'+['Channel','Contacts','Groups','Story'].map((t,i)=>'<button type="button" class="'+(i===tab?'on':'')+'" onclick="reportCenter('+i+')">'+t+'</button>').join('')+'</div>'+(html||'<p class="st-none">'+L('Tidak ada data','Nothing here')+'</p>'),true);
 }
@@ -4991,6 +4992,77 @@ openAdmin=async function(){
  const body=$('adminView')?.querySelector('.adm-body');if(!body)return;
  body.querySelectorAll('[onclick^="admReports("],[onclick^="partnerReports("],[onclick^="userReports("],[onclick^="admStories("],[onclick^="admGroups("]').forEach(x=>x.remove());
  body.insertAdjacentHTML('beforeend',admRow('🚩',L('Pusat Laporan','Report center'),'Channel · Contacts · Groups · Story','reportCenter(0)'));
+};
+</script>
+<script>
+/* lapor grup & story: di Pusat Laporan hanya yang dilaporkan */
+async function rcReported(kind,listName){
+ const {data:r,error}=await sb.rpc('adm_reported',{p_kind:kind});
+ if(error){toast('Gagal: '+error.message);return []}
+ const total=new Map(r.map(x=>[x.target,Number(x.total)]));
+ return (await rcList(listName)).filter(x=>total.has(x.id)).map(x=>({...x,total:total.get(x.id)}));
+}
+async function reportContent(kind,id){
+ if(!id||!confirm(kind==='group'?L('Laporkan grup ini?','Report this group?'):L('Laporkan story ini?','Report this story?')))return;
+ const {error}=await sb.rpc('report_content',{p_kind:kind,p_target:id});
+ toast(error?'Gagal: '+error.message:L('Laporan terkirim','Report sent'));
+}
+const openGroupBeforeReport=openGroup;
+openGroup=function(id){
+ openGroupBeforeReport(id);
+ const head=$('dm')?.querySelector('.pv-head');if(!head)return;
+ const b=document.createElement('button');b.type='button';b.textContent='🚩';b.setAttribute('aria-label',L('Laporkan grup','Report group'));
+ b.style.marginLeft='auto';b.onclick=()=>reportContent('group',id);head.appendChild(b);
+};
+const viewStoryBeforeReport=viewStory;
+viewStory=function(user,i){
+ viewStoryBeforeReport(user,i);
+ const v=$('storyView'),x=feed.filter(y=>y.user_id===user)[i];
+ v?.querySelector('.story-flag')?.remove();
+ if(!v||!x||user===me)return;
+ const b=document.createElement('button');b.type='button';b.className='story-flag';b.textContent='🚩 '+L('Laporkan','Report');
+ b.style.cssText='position:absolute;z-index:5;right:12px;top:calc(72px + env(safe-area-inset-top));border:0;border-radius:99px;padding:8px 12px;background:#000a;color:#fff';
+ b.onclick=e=>{e.stopPropagation();reportContent('story',x.id)};v.appendChild(b);
+};
+/* cek versi sendiri, tidak bergantung pada mode pemeliharaan */
+setInterval(()=>{if(!document.hidden&&isStaff())checkVersion()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isStaff())checkVersion()});
+const adminBeforeRestart=openAdmin;
+openAdmin=async function(){
+ await adminBeforeRestart();
+ $('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow('🔄',L('Mulai ulang aplikasi','Restart app'),L('Versi: ','Version: ')+document.lastModified,'restartApp()'));
+};
+</script>
+<script>
+/* restart semua pengguna: waktu perintah disimpan di server, tiap aplikasi muat ulang sekali */
+let restarting=false;
+async function checkRestart(){
+ if(restarting||!sb||!me)return;
+ const {data:t,error}=await sb.rpc('get_restart');if(error)return;
+ const stamp=String(t||0);
+ try{
+  const seen=localStorage.getItem('nx-restart-at');
+  if(seen===null){localStorage.setItem('nx-restart-at',stamp);return}
+  if(Number(stamp)<=Number(seen))return;
+  if(document.getElementById('nxc'))return; /* sedang telepon, tunggu selesai */
+  localStorage.setItem('nx-restart-at',stamp);
+  if(localStorage.getItem('nx-restart-at')!==stamp)return;
+ }catch(e){return}
+ restarting=true;
+ toast(L('Aplikasi dimulai ulang...','Restarting the app...'));
+ setTimeout(restartApp,2500);
+}
+async function restartAll(){
+ if(!confirm(L('Mulai ulang aplikasi SEMUA pengguna, termasuk kamu?','Restart the app for ALL users, including you?')))return;
+ const {error}=await sb.rpc('adm_restart_all');
+ if(error){toast('Gagal: '+error.message);return}
+ maintCh?.send({type:'broadcast',event:'changed',payload:{}});
+ checkRestart();
+}
+const adminBeforeRestartAll=openAdmin;
+openAdmin=async function(){
+ await adminBeforeRestartAll();
+ $('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow('♻️',L('Restart semua pengguna','Restart all users'),L('Semua aplikasi memuat versi terbaru','Every app loads the latest version'),'restartAll()'));
 };
 </script>
 </body>
