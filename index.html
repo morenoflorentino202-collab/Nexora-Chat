@@ -5216,6 +5216,23 @@ function openBasicVip(){
   card('ring','📞 Panggilan masuk','Lagu yang berbunyi saat ada yang menelepon.','')+
   '<button class="vip" onclick="nxStop();openSubs()">← Kembali</button>');
 }
+const nxFiles={};
+const nxDb=new Promise((ok,no)=>{const q=indexedDB.open('nexora_vip',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+nxDb.catch(()=>{});
+async function nxPut(kind,blob){
+ if(nxFiles[kind])URL.revokeObjectURL(nxFiles[kind]);
+ nxFiles[kind]=URL.createObjectURL(blob);
+ try{
+  const db=await nxDb;
+  await new Promise((ok,no)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(blob,kind);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
+ }catch(e){if(!kind.endsWith('Src'))setTimeout(()=>toast('Nada hanya tersimpan sampai halaman ditutup'),1500)}
+}
+['notif','ring'].forEach(async kind=>{
+ try{
+  const db=await nxDb,q=db.transaction('f').objectStore('f').get(kind);
+  q.onsuccess=()=>{if(q.result)nxFiles[kind]=URL.createObjectURL(q.result)};
+ }catch(e){}
+});
 /* editor potong audio: layar terbuka dulu, gelombang menyusul */
 const nxFmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function nxFile(kind,input){const f=input.files[0];if(f)nxEdit(kind,f,f.name);input.value=''}
@@ -5253,7 +5270,8 @@ function nxDraw(){
  const {peaks,start,end,dur}=nxCut,g=$('nxWave').getContext('2d');if(!dur)return;g.clearRect(0,0,600,160);
  for(let i=0;i<150;i++){const t=i/150*dur,h=peaks?Math.max(4,peaks[i]*140):4;g.fillStyle=t>=start&&t<=end?'#a78bfa':'#55556e';g.fillRect(i*4,80-h/2,3,h)}
  g.fillStyle='#fff';[start,end].forEach(t=>{const x=Math.min(592,t/dur*600);g.fillRect(x,0,8,160)});
- $('nxRange').textContent=nxFmt(start)+' sampai '+nxFmt(end)+' (durasi '+nxFmt(end-start)+')'+(peaks?'':', memuat gelombang...');
+ const a=nxCut.audio;if(!a.paused){g.fillStyle='#facc15';g.fillRect(a.currentTime/dur*600-2,0,5,160)}
+ $('nxRange').textContent=(a.paused?'':'▶ '+nxFmt(a.currentTime)+' · ')+nxFmt(start)+' sampai '+nxFmt(end)+' (durasi '+nxFmt(end-start)+')'+(peaks?'':', memuat gelombang...');
 }
 function nxMove(k,v){
  if(!nxCut.dur)return;nxStop();
@@ -5264,7 +5282,9 @@ const nxStep=(k,n)=>nxMove(k,nxCut[k]+n);
 function nxPreview(){
  nxStop();const c=nxCut;nxAudio=c.audio;c.audio.currentTime=c.start;
  c.audio.ontimeupdate=()=>{if(c.audio.currentTime>=c.end)c.audio.pause()};
- c.audio.play().catch(()=>{});
+ c.audio.onpause=()=>{if(nxCut===c)nxDraw()};
+ const tick=()=>{if(nxCut!==c||c.audio.paused)return;nxDraw();requestAnimationFrame(tick)};
+ c.audio.play().then(tick).catch(()=>{$('nxSize').textContent='Lagu tidak bisa diputar.'});
 }
 function nxWav(data,rate){
  const v=new DataView(new ArrayBuffer(44+data.length*2)),txt=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
@@ -5282,8 +5302,8 @@ async function nxSaveCut(){
   const buf=await c.decode,off=new OfflineAudioContext(1,len,rate),src=off.createBufferSource();
   src.buffer=buf;src.connect(off.destination);src.start(0,c.start,c.end-c.start);
   await nxPut(c.kind,nxWav((await off.startRendering()).getChannelData(0),rate));
-  await nxPut(c.kind+'Src',c.blob);
- }catch(e){$('nxSize').textContent='Gagal menyimpan lagu.';$('nxOk').disabled=false;return}
+  try{await nxPut(c.kind+'Src',new Blob([await c.blob.arrayBuffer()],{type:c.blob.type}))}catch(e){}
+ }catch(e){$('nxSize').textContent='Gagal menyimpan lagu ('+(e?.name||'error')+': '+(e?.message||e)+')';$('nxOk').disabled=false;return}
  nxSave(c.kind+'Name',c.name);nxSave(c.kind+'Info',nxFmt(c.start)+' sampai '+nxFmt(c.end)+', '+mb+' MB');nxSave(c.kind+'Cut',[c.start,c.end]);
  if(nxSave(c.kind,'file')){nxClose();openBasicVip();toast('Tersimpan')}
 }
