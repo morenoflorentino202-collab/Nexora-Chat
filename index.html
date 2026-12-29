@@ -331,6 +331,8 @@ body{overflow:hidden}
 
 .app.auth-hidden{display:none!important}
 </style>
+<script>/* APK Nexora: jembatan notifikasi */
+if(window.NexoraAds&&window.NexoraAds.pushLogin&&!window.median){const n=window.NexoraAds;window.median={onesignal:{register:async()=>n.pushRegister(),login:async id=>n.pushLogin(String(id)),logout:async()=>n.pushLogout(),info:async()=>JSON.parse(n.pushInfo())}}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 @media(max-width:650px){
