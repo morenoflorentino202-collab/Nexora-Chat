@@ -5178,7 +5178,12 @@ const NX_AD_VIDEO='',NX_AD_SECONDS=15,NX_AD_HOURS=24;
 const nxHas=()=>!!data.premium||(nxVip.adKey===data.key&&Date.now()<nxVip.until);
 const nxTime=t=>new Date(t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});
 const nxUntil=()=>nxTime(nxVip.until);
+function nxGrantAd(){
+ if(nxSave('until',Date.now()+NX_AD_HOURS*36e5)&&nxSave('adKey',data.key)){openBasicVip();toast('Basic VIP aktif 24 jam')}
+}
 function nxWatchAd(){
+ /* APK sendiri: iklan AdMob asli */
+ if(window.NexoraAds){window.nxAdReward=nxGrantAd;window.NexoraAds.show();return}
  if($('nxAd'))return;
  const box=document.createElement('div');box.id='nxAd';
  box.style.cssText='position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center';
@@ -5190,7 +5195,7 @@ function nxWatchAd(){
   if(document.hidden)return;
   if(--left>0){show();return}
   clearInterval(timer);box.remove();
-  if(nxSave('until',Date.now()+NX_AD_HOURS*36e5)&&nxSave('adKey',data.key)){openBasicVip();toast('Basic VIP aktif 24 jam')}
+  nxGrantAd();
  },1000);
  box.querySelector('button').onclick=()=>{clearInterval(timer);box.remove()};
  show();
@@ -5202,7 +5207,7 @@ function openSubs(){
 }
 function openBasicVip(){
  if(!nxHas()){openPanel('Basic VIP','Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.',
-  '<p class="vip-f">• Custom notification: nada, judul, dan isi<br>• Custom ringtone untuk panggilan masuk</p><button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan (15 detik)</button><button class="vip" onclick="openSubs()">← Kembali</button>');return}
+  '<p class="vip-f">• Custom notification: nada, judul, dan isi<br>• Custom ringtone untuk panggilan masuk</p><button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan</button><button class="vip" onclick="openSubs()">← Kembali</button>');return}
  const card=(kind,title,desc,extra)=>'<div class="vip on"><b>'+title+'</b><small>'+desc+'</small><label class="vip-f">Nada yang dipakai<select id="nxSel_'+kind+'" onchange="nxSave(\''+kind+'\',this.value);nxStop();nxTone(\''+kind+'\')">'+
   Object.entries(NX_TONES).map(([v,n])=>'<option value="'+v+'"'+((nxVip[kind]||'default')===v?' selected':'')+'>'+(v==='file'?escapeHtml(nxVip[kind+'Name']||'Potongan lagu saya'):n)+'</option>').join('')+
   '</select></label>'+
@@ -5323,13 +5328,15 @@ nxStatus();setInterval(nxStatus,5000);
 const webSaveMedia=saveMedia;
 saveMedia=async function(path){
  const share=window.median?.share;
- if(!share)return webSaveMedia(path);
+ const app=window.NexoraAds;
+ if(!share&&!app)return webSaveMedia(path);
  try{
   toast('Mengunduh...');
   const ext=path.split('.').pop().toLowerCase(),name='nexora-'+Date.now()+'.'+ext;
   const {data:d,error}=await sb.storage.from('chat').createSignedUrl(path,600,{download:name});
   if(error)throw error;
-  if(/^(jpe?g|png|gif|webp)$/.test(ext))await share.downloadImage({url:d.signedUrl});
+  if(app)app.download(d.signedUrl,name);
+  else if(/^(jpe?g|png|gif|webp)$/.test(ext))await share.downloadImage({url:d.signedUrl});
   else await share.downloadFile({url:d.signedUrl,open:false});
  }catch(e){toast('Gagal mengunduh: '+(e?.message||e))}
 };
