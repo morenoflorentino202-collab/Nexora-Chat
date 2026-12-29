@@ -5318,5 +5318,21 @@ function openSubsSetting(){
 }
 nxStatus();setInterval(nxStatus,5000);
 </script>
+<script>
+/* Aplikasi Median: simpan foto/video lewat fitur unduh bawaan */
+const webSaveMedia=saveMedia;
+saveMedia=async function(path){
+ const share=window.median?.share;
+ if(!share)return webSaveMedia(path);
+ try{
+  toast('Mengunduh...');
+  const ext=path.split('.').pop().toLowerCase(),name='nexora-'+Date.now()+'.'+ext;
+  const {data:d,error}=await sb.storage.from('chat').createSignedUrl(path,600,{download:name});
+  if(error)throw error;
+  if(/^(jpe?g|png|gif|webp)$/.test(ext))await share.downloadImage({url:d.signedUrl});
+  else await share.downloadFile({url:d.signedUrl,open:false});
+ }catch(e){toast('Gagal mengunduh: '+(e?.message||e))}
+};
+</script>
 </body>
 </html>
