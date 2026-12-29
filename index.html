@@ -4553,7 +4553,7 @@ async function share(){
  if(!call.sharing&&!navigator.mediaDevices.getDisplayMedia){toast('Browser HP ini belum mendukung bagikan layar');return}
  try{
   const stop=call.sharing;
-  const st=stop?await navigator.mediaDevices.getUserMedia({video:{facingMode:call.facing}}):await navigator.mediaDevices.getDisplayMedia({video:true});
+  const st=stop?await navigator.mediaDevices.getUserMedia({video:{facingMode:call.facing,width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}}):await navigator.mediaDevices.getDisplayMedia({video:true});
   const t=st.getVideoTracks()[0];
   if(c!==call){t.stop();return}
   await swapTrack('video',t);call.sharing=!stop;
@@ -4596,7 +4596,7 @@ function onClick(e){
 async function flip(){
  const call=c;if(!call?.stream||call.flipping)return;call.flipping=true;
  const want=call.facing==='user'?'environment':'user',old=call.stream.getVideoTracks()[0];
- const open=f=>navigator.mediaDevices.getUserMedia({video:{facingMode:f}}).then(s=>s.getVideoTracks()[0]);
+ const open=f=>navigator.mediaDevices.getUserMedia({video:{facingMode:f,width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}}).then(s=>s.getVideoTracks()[0]);
  old.stop();let track;
  try{track=await open(want);call.facing=want}catch(e){toast('Kamera tidak bisa dibalik');track=await open(call.facing).catch(()=>null)}
  call.flipping=false;
@@ -4608,7 +4608,7 @@ async function flip(){
  el('.nxc-big').srcObject=null;el('.nxc-small').srcObject=null;videos();
 }
 async function media(video){
- return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user'}:false});
+ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}:false});
 }
 const mediaError=e=>toast(e.name==='NotAllowedError'?'Izinkan mikrofon'+' dan kamera untuk Nexora di pengaturan HP.':'Mikrofon/kamera tidak bisa dipakai ('+e.name+')');
 
@@ -4625,6 +4625,9 @@ function makePeer(){
    clearTimeout(call.timeout);clearTimeout(call.lost);call.live=true;stopRing();
    call.since=call.since||Date.now();
    clearInterval(call.clock);call.clock=setInterval(()=>status(mmss(Math.floor((Date.now()-call.since)/1000))),1000);
+   if(window.nxBasic)call.stream?.getVideoTracks()[0]?.applyConstraints({width:{ideal:320},height:{ideal:240},frameRate:{ideal:20}}).catch(()=>{});
+   const vs=pc.getSenders().find(x=>x.track?.kind==='video');
+   if(vs){const vp=vs.getParameters();if(vp.encodings?.length){vp.encodings[0].maxBitrate=window.nxBasic?250000:700000;vp.degradationPreference='maintain-framerate';vs.setParameters(vp).catch(()=>{})}}
    status(mmss(0));videos();send('state',{camOff:!!call.camOff&&!call.sharing});
   }else if(s==='disconnected'||s==='failed'){
    clearInterval(call.clock);status('Menyambungkan ulang...');
@@ -5099,6 +5102,34 @@ viewStory=function(user,i){
   b.onclick=e=>{e.stopPropagation();v.remove();openPanel(L('Dilihat oleh','Viewed by'),'',r.map(p=>'<div class="set-row"><div class="set-text"><strong>'+escapeHtml(p.name)+'</strong><small>'+new Date(p.seen_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')||'<p>'+L('Belum ada yang melihat','No views yet')+'</p>')};
  });
 };
+</script>
+<script>
+/* pilih kualitas sebelum video call */
+function chooseQuality(go){
+ if(document.getElementById('qualityBox'))return;
+ const v=document.createElement('div');v.id='qualityBox';
+ v.style.cssText='position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:22px;background:#000b';
+ const card=(key,title,text,color)=>'<button type="button" data-q="'+key+'" style="display:block;width:100%;margin-top:10px;padding:14px;text-align:left;color:#fff;border:1px solid '+color+';border-radius:16px;background:'+color+'22"><b style="font-size:15px">'+title+'</b><small style="display:block;margin-top:5px;line-height:1.6;opacity:.85">'+text+'</small></button>';
+ v.innerHTML='<div style="width:100%;max-width:340px;padding:18px;border-radius:24px;background:#1f1f38;color:#fff"><h3 style="margin:0">'+L('Pilih kualitas video','Choose video quality')+'</h3>'
+  +card('basic','🌱 Basic',L('Hemat kuota · sekitar 3–5 MB/menit · gambar lebih buram. Cocok untuk paket data.','Saves data · about 3–5 MB/min · softer picture. Good for mobile data.'),'#34d399')
+  +card('clear','✨ Clear (Recommend Use Wi-Fi)',L('Lebih jernih · sekitar 8–11 MB/menit · lebih boros kuota.','Sharper · about 8–11 MB/min · uses more data.'),'#8b5cf6')
+  +'<button type="button" data-q="no" style="width:100%;margin-top:12px;padding:12px;border:0;background:none;color:#aaa">'+L('Batal','Cancel')+'</button></div>';
+ v.onclick=e=>{const q=e.target.closest('[data-q]')?.dataset.q;if(!q)return;v.remove();if(q!=='no'){window.nxBasic=q==='basic';go()}};
+ document.body.appendChild(v);
+}
+const startCallBeforeQuality=startCall;
+startCall=function(...args){
+ if(args[0]!==true)return startCallBeforeQuality(...args);
+ chooseQuality(()=>startCallBeforeQuality(...args));
+};
+/* penerima panggilan video juga memilih */
+let qualityPicked=false;
+window.addEventListener('click',e=>{
+ const b=e.target.closest?.('#nxc [data-a="accept"]');
+ if(!b||qualityPicked||!document.querySelector('#nxc [data-a="accept"] rect[y="6"]'))return;
+ e.stopPropagation();e.preventDefault();
+ chooseQuality(()=>{const nb=document.querySelector('#nxc [data-a="accept"]');if(!nb)return;qualityPicked=true;nb.click();qualityPicked=false});
+},true);
 </script>
 </body>
 </html>
