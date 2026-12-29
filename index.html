@@ -5145,6 +5145,9 @@ window.addEventListener('click',e=>{
 .nx-row>button,.nx-row>label{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--white);text-align:center;cursor:pointer}
 .nx-row>span{flex:1}.nx-row>.go{background:#8b5cf6;color:#fff}
 .vip-f small{display:block}
+.nx-t1{--nx:#cd7f32}.nx-t2{--nx:#c0c7d1}.nx-t3{--nx:#ffc933}
+.nx-me{color:var(--nx)!important;-webkit-text-fill-color:var(--nx)!important}
+.nx-me::after{content:' 👑';-webkit-text-fill-color:initial}
 .vip-f{display:block;margin-top:14px;font-size:13px}
 .vip-f select,.vip-f input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--white)}
 </style>
@@ -5177,11 +5180,21 @@ function nxNotify(){
 }
 /* IKLAN: isi NX_AD_VIDEO dengan link video iklanmu (mp4) */
 const NX_AD_VIDEO='',NX_AD_SECONDS=15,NX_AD_HOURS=24;
-const nxHas=()=>!!data.premium||(nxVip.adKey===data.key&&Date.now()<nxVip.until);
+const NX_TIERS=[['Basic VIP','Bronze','#cd7f32'],['Pro VIP','Silver','#c0c7d1'],['Super VIP','Gold','#ffc933']];
+const nxKey=n=>n>1?'until'+n:'until';
+/* tingkat aktif: 0 = tidak ada, 3 = Super */
+function nxTier(){
+ if(data.premium)return 3;
+ if(nxVip.adKey!==data.key)return 0;
+ return [3,2,1].find(n=>Date.now()<nxVip[nxKey(n)])||0;
+}
+const nxHas=()=>nxTier()>0;
 const nxTime=t=>new Date(t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});
-const nxUntil=()=>nxTime(nxVip.until);
+const nxUntil=()=>nxTime(Math.max(...[1,2,3].map(n=>nxVip[nxKey(n)]||0)));
 function nxGrantAd(){
- if(nxSave('until',Date.now()+NX_AD_HOURS*36e5)&&nxSave('adKey',data.key)){openBasicVip();toast('Basic VIP aktif 24 jam')}
+ if(nxVip.adKey!==data.key){[1,2,3].forEach(n=>delete nxVip[nxKey(n)]);nxVip.adKey=data.key}
+ const n=Math.min(3,nxTier()+1);
+ if(nxSave(nxKey(n),Date.now()+NX_AD_HOURS*36e5)){nxSave('adKey',data.key);nxPaint();nxStatus();openSubs();toast(NX_TIERS[n-1][0]+' aktif 24 jam')}
 }
 function nxWatchAd(){
  /* APK sendiri: iklan AdMob asli */
@@ -5203,9 +5216,10 @@ function nxWatchAd(){
  show();
 }
 function openSubs(){
- openPanel('Subscription','Pilih paket untuk melihat isinya.',
-  '<button class="vip on" onclick="openBasicVip()"><b>💎 Basic VIP'+(nxHas()?' ✓ Aktif':'')+'</b><small>🔔 Ganti nada, judul, dan isi notifikasi<br>📞 Ringtone panggilan sendiri<br>✂️ Potong lagu jadi nada</small></button>'+
-  ['Pro VIP','Ultra VIP'].map(n=>'<button class="vip" disabled><b>🔒 '+n+'</b><small>Segera hadir</small></button>').join(''));
+ const t=nxTier();
+ openPanel('Subscription',t<3?'Satu iklan membuka satu tingkat, aktif 24 jam.':'Semua VIP aktif.',
+  NX_TIERS.map(([name,color,hex],i)=>'<button class="vip'+(i<t?' on':'')+'"'+(i?' disabled':' onclick="openBasicVip()"')+'><b style="color:'+hex+'">👑 '+name+(i<t?' ✓':' 🔒')+'</b><small>NameTag '+color+' dan mahkota'+(i?'':'<br>Notifikasi dan ringtone sendiri')+'</small></button>').join('')+
+  (t<3?'<button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan '+(t+1)+'/3 untuk '+NX_TIERS[t][0]+'</button>':''));
 }
 function openBasicVip(){
  if(!nxHas()){openPanel('Basic VIP','Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.',
@@ -5317,13 +5331,28 @@ async function nxSaveCut(){
 /* status langganan di Settings */
 function nxStatus(){
  const el=$('subText');if(!el)return;
- el.textContent=data.premium?'Basic VIP permanen (dari owner)':nxHas()?'Aktif sejak '+nxTime(nxVip.until-NX_AD_HOURS*36e5)+', sampai '+nxTime(nxVip.until):'Belum aktif';
+ const t=nxTier(),end=t&&!data.premium?nxVip[nxKey(t)]:0;
+ el.textContent=data.premium?'Super VIP permanen (dari owner)':t?NX_TIERS[t-1][0]+' sejak '+nxTime(end-NX_AD_HOURS*36e5)+', sampai '+nxTime(end):'Belum aktif';
  $('subSetRow').style.display=nxHas()?'':'none';
 }
 function openSubsSetting(){
  openPanel('Subs Setting','Pengaturan paket VIP.','<button class="vip on" onclick="openBasicVip()"><b>Basic Setting</b><small>Notifikasi dan ringtone</small></button>');
 }
 nxStatus();setInterval(nxStatus,5000);
+/* NameTag: warnai nama sendiri di semua tampilan (hanya di HP ini) */
+function nxPaint(){
+ const t=data.premium||nxVip.adKey===data.key?nxTier():0,name=String(data.name||'').trim();
+ document.querySelectorAll('.nx-me').forEach(e=>e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3'));
+ if(!t||!name)return;
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ for(let n;(n=w.nextNode());){
+  const text=n.nodeValue.trim(),p=n.parentElement;
+  if((text===name||text.startsWith(name+' · '))&&!p.closest('script,style,textarea,select'))p.classList.add('nx-me','nx-t'+t);
+ }
+}
+let nxWait;
+new MutationObserver(()=>{if(!nxWait)nxWait=setTimeout(()=>{nxWait=0;nxPaint()},150)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+nxPaint();setInterval(nxPaint,5000);
 </script>
 <script>
 /* Aplikasi Median: simpan foto/video lewat fitur unduh bawaan */
