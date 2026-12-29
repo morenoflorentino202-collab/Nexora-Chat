@@ -1056,7 +1056,7 @@ html.light .mobile-chat-list .search{background:#efedf6}
    <div class="page-content">
     <div class="search set-search"><span>⌕</span><input placeholder="Search..." oninput="filterSettings(this.value)"></div>
     <div class="set-preview" onclick="openProfile()"><div class="photo-preview" id="settingAvatar"></div><strong id="setName"></strong><small id="setUser"></small></div>
-<div class="set-row" onclick="toast('Fitur langganan segera hadir')"><span class="set-icon">💎</span><div class="set-text"><strong>Subscription</strong><small id="subText">Coming soon</small></div></div>
+<div class="set-row" onclick="openSubs()"><span class="set-icon">💎</span><div class="set-text"><strong>Subscription</strong><small id="subText">Lihat paket VIP</small></div></div>
 <div class="set-row" onclick="openProfile()"><span class="set-icon">🔑</span><div class="set-text"><strong>Account</strong><small>Name, photo, bio, Nexora Key, links</small></div></div>
 <div class="set-row" onclick="openChats()"><span class="set-icon">💬</span><div class="set-text"><strong>Chats</strong><small>Wallpaper, font size, backup</small></div></div>
 <div class="set-row" onclick="openPrivacy()"><span class="set-icon">🔒</span><div class="set-text"><strong>Privacy</strong><small>Hide key, delete local data</small></div></div>
@@ -1928,7 +1928,7 @@ async function loadStaff(){
  const {data:x}=await sb.from('profiles').select('role,premium').eq('id',(await sb.auth.getUser()).data.user.id).maybeSingle();
  data.role=x?.role||'user';data.premium=!!x?.premium;if(typeof checkMaint==='function')checkMaint();
  $('adminRow').style.display=isStaff()?'':'none';
- $('subText').textContent=data.premium?'Permanen aktif (fitur segera hadir)':'Segera hadir';
+ $('subText').textContent=data.premium?'Basic VIP aktif':'Lihat paket VIP';
  await loadChannels();
  openChannelFromLink();
 }
@@ -2001,7 +2001,7 @@ function openAdmin(){
  if(!isStaff())return;
  const owner=data.role==='owner';
  adminPage(owner?'Owner Control Center':'Admin Panel',
-  admRow('💎','Give Subs','Beri atau cabut langganan permanen',"admUserPage('subs')")+
+  (owner?admRow('💎','Give Subs','Beri atau cabut langganan permanen',"admUserPage('subs')"):'')+
   (owner?admRow('🛡️','Admin','Angkat atau cabut admin',"admUserPage('admin')"):'')+
   admRow('🗑️','Kelola Saluran','Cari dan hapus saluran',"admChannelPage('delete')"));
 }
@@ -2083,7 +2083,7 @@ async function refreshDms(){
  const {data:r,error}=await sb.rpc('my_chats');
  if(error)return;
  const before=dms.reduce((n,d)=>n+Number(d.unread),0),after=r.reduce((n,d)=>n+Number(d.unread),0);
- if(r.some(d=>!flags(d.id).mute&&Number(d.unread)>Number(dms.find(x=>x.id===d.id)?.unread||0))&&prefs.notif&&document.hidden){try{new Notification('Nexora',{body:'Pesan baru'})}catch(e){}}
+ if(r.some(d=>!flags(d.id).mute&&Number(d.unread)>Number(dms.find(x=>x.id===d.id)?.unread||0))&&prefs.notif&&document.hidden){nxNotify()}
  dms=r;renderChats();
 }
 async function startDm(){
@@ -4476,13 +4476,13 @@ new MutationObserver(l=>l.forEach(m=>m.type==='characterData'?clean(m.target):m.
 let ac,ringTimer;
 function ring(incoming){
  stopRing();
- const beep=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ const beep=()=>{if(incoming&&window.nxPlay?.('ring')){navigator.vibrate?.([500,300,500]);return}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
   const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=incoming?740:425;g.gain.value=.12;
   o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+(incoming?.5:1))}catch(e){}
   if(incoming)navigator.vibrate?.([500,300,500])};
  beep();ringTimer=setInterval(beep,incoming?1600:3500);
 }
-function stopRing(){clearInterval(ringTimer);navigator.vibrate?.(0)}
+function stopRing(){clearInterval(ringTimer);window.nxStop?.();navigator.vibrate?.(0)}
 
 const el=s=>document.querySelector('#nxc '+s);
 const status=t=>{if(!c)return;const p=el('.nxc-head p');if(p)p.textContent=t;const q=el('.nxc-pill');if(q)q.textContent='📞 '+t+' · ketuk untuk kembali'};
@@ -5130,6 +5130,84 @@ window.addEventListener('click',e=>{
  e.stopPropagation();e.preventDefault();
  chooseQuality(()=>{const nb=document.querySelector('#nxc [data-a="accept"]');if(!nb)return;qualityPicked=true;nb.click();qualityPicked=false});
 },true);
+</script>
+<style>
+.vip{display:block;width:100%;text-align:left;margin-top:10px;padding:14px;border-radius:16px;border:1px solid var(--line);background:none}
+.vip b{display:block;font-size:16px}.vip small{opacity:.7}.vip.on{border-color:var(--purple)}
+.vip-f{display:block;margin-top:14px;font-size:13px}
+.vip-f select,.vip-f input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--white)}
+</style>
+<script>
+/* SUBSCRIPTION: paket VIP */
+const NX_TONES={default:'Bawaan',ding:'Ding',bel:'Bel',arp:'Arpeggio',file:'File sendiri'};
+const NX_NOTES={default:[740],ding:[1318],bel:[988,784],arp:[523,659,784,1047]};
+let nxVip={},nxAudio,nxCtx;
+try{nxVip=JSON.parse(localStorage.getItem('nexora_vip'))||{}}catch(e){}
+function nxSave(k,v){
+ const old=nxVip[k];nxVip[k]=v;
+ try{localStorage.setItem('nexora_vip',JSON.stringify(nxVip));return true}
+ catch(e){nxVip[k]=old;toast('Penyimpanan penuh, pakai file yang lebih kecil');return false}
+}
+function nxStop(){if(nxAudio){nxAudio.pause();nxAudio=null}}
+function nxTone(kind){
+ const t=nxVip[kind]||'default';
+ if(t==='file'&&nxVip[kind+'File']){nxStop();nxAudio=new Audio(nxVip[kind+'File']);nxAudio.play().catch(()=>{});return}
+ try{nxCtx=nxCtx||new (window.AudioContext||window.webkitAudioContext)();nxCtx.resume();
+  (NX_NOTES[t]||NX_NOTES.default).forEach((f,i)=>{const o=nxCtx.createOscillator(),g=nxCtx.createGain(),at=nxCtx.currentTime+i*.14;
+   o.frequency.value=f;g.gain.setValueAtTime(.15,at);g.gain.exponentialRampToValueAtTime(.001,at+.3);
+   o.connect(g).connect(nxCtx.destination);o.start(at);o.stop(at+.3)})}catch(e){}
+}
+/* true = nada VIP dipakai, false = pakai nada bawaan */
+window.nxPlay=kind=>{if(!nxHas()||!nxVip[kind]||nxVip[kind]==='default')return false;nxTone(kind);return true};
+window.nxStop=nxStop;
+function nxNotify(){
+ const custom=nxHas(),mine=window.nxPlay('notif');
+ try{new Notification((custom&&nxVip.title)||'Nexora',{body:(custom&&nxVip.body)||'Pesan baru',silent:mine})}catch(e){}
+}
+/* IKLAN: isi NX_AD_VIDEO dengan link video iklanmu (mp4) */
+const NX_AD_VIDEO='',NX_AD_SECONDS=15,NX_AD_HOURS=24;
+const nxHas=()=>!!data.premium||(nxVip.adKey===data.key&&Date.now()<nxVip.until);
+const nxUntil=()=>new Date(nxVip.until).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});
+function nxWatchAd(){
+ if($('nxAd'))return;
+ const box=document.createElement('div');box.id='nxAd';
+ box.style.cssText='position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center';
+ box.innerHTML=(NX_AD_VIDEO?'<video src="'+NX_AD_VIDEO+'" autoplay muted loop playsinline style="max-width:100%;max-height:60vh"></video>':'<h2>Tempat iklan</h2><p>Iklan asli belum dipasang.</p>')+'<p id="nxLeft"></p><button class="vip" style="max-width:220px;color:#fff;text-align:center">Batal</button>';
+ document.body.append(box);
+ let left=NX_AD_SECONDS;
+ const show=()=>$('nxLeft').textContent='Hadiah dalam '+left+' detik';
+ const timer=setInterval(()=>{
+  if(document.hidden)return;
+  if(--left>0){show();return}
+  clearInterval(timer);box.remove();
+  if(nxSave('until',Date.now()+NX_AD_HOURS*36e5)&&nxSave('adKey',data.key)){openBasicVip();toast('Basic VIP aktif 24 jam')}
+ },1000);
+ box.querySelector('button').onclick=()=>{clearInterval(timer);box.remove()};
+ show();
+}
+function openSubs(){
+ openPanel('Subscription','Pilih paket VIP.',
+  '<button class="vip on" onclick="openBasicVip()"><b>💎 Basic VIP</b><small>'+(data.premium?'Permanen':nxHas()?'Aktif sampai '+nxUntil():'Custom notification dan ringtone')+'</small></button>'+
+  ['Pro VIP','Ultra VIP'].map(n=>'<button class="vip" onclick="toast(\''+n+' segera hadir\')"><b>'+n+'</b><small>Segera hadir</small></button>').join(''));
+}
+function openBasicVip(){
+ if(!nxHas()){openPanel('Basic VIP','Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.',
+  '<p class="vip-f">• Custom notification: nada, judul, dan isi<br>• Custom ringtone untuk panggilan masuk</p><button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan (15 detik)</button><button class="vip" onclick="openSubs()">← Kembali</button>');return}
+ const pick=(kind,label)=>'<label class="vip-f">'+label+'<select onchange="nxSave(\''+kind+'\',this.value);nxStop();nxTone(\''+kind+'\')">'+
+  Object.entries(NX_TONES).map(([v,n])=>'<option value="'+v+'"'+((nxVip[kind]||'default')===v?' selected':'')+'>'+n+'</option>').join('')+
+  '</select></label><label class="vip-f">File audio sendiri (maks. 1 MB)<input type="file" accept="audio/*" onchange="nxFile(\''+kind+'\',this)"></label>';
+ const text=(k,label,ph)=>'<label class="vip-f">'+label+'<input maxlength="60" placeholder="'+ph+'" value="'+escapeHtml(nxVip[k]||'')+'" oninput="nxSave(\''+k+'\',this.value)"></label>';
+ openPanel('Basic VIP',(data.premium?'Akses permanen.':'Aktif sampai '+nxUntil()+'.')+' Tersimpan di perangkat ini.',
+  pick('notif','Nada notifikasi')+text('title','Judul notifikasi','Nexora')+text('body','Isi notifikasi','Pesan baru')+pick('ring','Ringtone panggilan')+
+  '<button class="vip" onclick="nxStop();openSubs()">← Kembali</button>');
+}
+function nxFile(kind,input){
+ const f=input.files[0];if(!f)return;
+ if(f.size>1024*1024){toast('File maksimal 1 MB');return}
+ const r=new FileReader();
+ r.onload=()=>{if(nxSave(kind+'File',r.result)&&nxSave(kind,'file')){openBasicVip();nxTone(kind);toast('Nada disimpan')}};
+ r.readAsDataURL(f);
+}
 </script>
 </body>
 </html>
