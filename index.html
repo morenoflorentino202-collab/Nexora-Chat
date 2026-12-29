@@ -5136,6 +5136,13 @@ window.addEventListener('click',e=>{
 <style>
 .vip{display:block;width:100%;text-align:left;margin-top:10px;padding:14px;border-radius:16px;border:1px solid var(--line);background:none}
 .vip b{display:block;font-size:16px}.vip small{opacity:.7}.vip.on{border-color:var(--purple)}
+#nxEd{position:fixed;inset:0;z-index:1200;background:var(--bg);overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px 24px}
+.nx-in{max-width:420px;margin:auto;text-align:center;overflow-wrap:anywhere}
+#nxWave{width:100%;height:120px;touch-action:none}
+.nx-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.nx-row>button,.nx-row>label{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--white);text-align:center;cursor:pointer}
+.nx-row>span{flex:1}.nx-row>.go{background:#8b5cf6;color:#fff}
+.vip-f small{display:block}
 .vip-f{display:block;margin-top:14px;font-size:13px}
 .vip-f select,.vip-f input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--white)}
 </style>
@@ -5189,68 +5196,75 @@ function nxWatchAd(){
  show();
 }
 function openSubs(){
- openPanel('Subscription','Pilih paket VIP.',
-  '<button class="vip on" onclick="openBasicVip()"><b>💎 Basic VIP</b><small>'+(data.premium?'Permanen':nxHas()?'Aktif sampai '+nxUntil():'Custom notification dan ringtone')+'</small></button>'+
-  ['Pro VIP','Ultra VIP'].map(n=>'<button class="vip" onclick="toast(\''+n+' segera hadir\')"><b>'+n+'</b><small>Segera hadir</small></button>').join(''));
+ openPanel('Subscription','Pilih paket untuk melihat isinya.',
+  '<button class="vip on" onclick="openBasicVip()"><b>💎 Basic VIP'+(nxHas()?' ✓ Aktif':'')+'</b><small>🔔 Ganti nada, judul, dan isi notifikasi<br>📞 Ringtone panggilan sendiri<br>✂️ Potong lagu jadi nada</small></button>'+
+  ['Pro VIP','Ultra VIP'].map(n=>'<button class="vip" disabled><b>🔒 '+n+'</b><small>Segera hadir</small></button>').join(''));
 }
 function openBasicVip(){
  if(!nxHas()){openPanel('Basic VIP','Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.',
   '<p class="vip-f">• Custom notification: nada, judul, dan isi<br>• Custom ringtone untuk panggilan masuk</p><button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan (15 detik)</button><button class="vip" onclick="openSubs()">← Kembali</button>');return}
- const pick=(kind,label)=>'<label class="vip-f">'+label+'<select onchange="nxSave(\''+kind+'\',this.value);nxStop();nxTone(\''+kind+'\')">'+
-  Object.entries(NX_TONES).map(([v,n])=>'<option value="'+v+'"'+((nxVip[kind]||'default')===v?' selected':'')+'>'+n+'</option>').join('')+
-  '</select></label><label class="vip-f">File audio sendiri (bisa dipotong)<input type="file" accept="audio/*" onchange="nxFile(\''+kind+'\',this)"></label>';
+ const card=(kind,title,desc,extra)=>'<div class="vip on"><b>'+title+'</b><small>'+desc+'</small><label class="vip-f">Nada yang dipakai<select id="nxSel_'+kind+'" onchange="nxSave(\''+kind+'\',this.value);nxStop();nxTone(\''+kind+'\')">'+
+  Object.entries(NX_TONES).map(([v,n])=>'<option value="'+v+'"'+((nxVip[kind]||'default')===v?' selected':'')+'>'+(v==='file'?escapeHtml(nxVip[kind+'Name']||'Potongan lagu saya'):n)+'</option>').join('')+
+  '</select></label>'+
+  (nxVip[kind+'Name']?'<p class="vip-f">🎵 <b>'+escapeHtml(nxVip[kind+'Name'])+'</b><small>'+escapeHtml(nxVip[kind+'Info']||'')+'</small></p>':'')+
+  '<div class="nx-row"><button onclick="nxStop();nxTone(\''+kind+'\')">▶ Coba</button><button onclick="nxStop()">■ Stop</button></div><div class="nx-row">'+
+  (nxVip[kind+'Name']?'<button onclick="nxRecut(\''+kind+'\')">✂️ Potong ulang</button>':'')+
+  '<label>'+(nxVip[kind+'Name']?'🔁 Ganti lagu':'🎵 Pilih lagu')+'<input type="file" accept="audio/*" hidden onchange="nxFile(\''+kind+'\',this)"></label></div>'+extra+'</div>';
  const text=(k,label,ph)=>'<label class="vip-f">'+label+'<input maxlength="60" placeholder="'+ph+'" value="'+escapeHtml(nxVip[k]||'')+'" oninput="nxSave(\''+k+'\',this.value)"></label>';
- openPanel('Basic VIP',(data.premium?'Akses permanen.':'Aktif sampai '+nxUntil()+'.')+' Tersimpan di perangkat ini.',
-  pick('notif','Nada notifikasi')+text('title','Judul notifikasi','Nexora')+text('body','Isi notifikasi','Pesan baru')+pick('ring','Ringtone panggilan')+
+ openPanel('Basic Setting',(data.premium?'Akses permanen.':'Aktif sampai '+nxUntil()+'.')+' Perubahan tersimpan otomatis.',
+  card('notif','🔔 Notifikasi pesan','Bunyi dan tulisan saat ada pesan baru.',text('title','Judul notifikasi','Nexora')+text('body','Isi notifikasi','Pesan baru'))+
+  card('ring','📞 Panggilan masuk','Lagu yang berbunyi saat ada yang menelepon.','')+
   '<button class="vip" onclick="nxStop();openSubs()">← Kembali</button>');
 }
-const nxFiles={};
-const nxDb=new Promise((ok,no)=>{const q=indexedDB.open('nexora_vip',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-async function nxPut(kind,blob){
- const db=await nxDb;
- await new Promise((ok,no)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(blob,kind);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
- if(nxFiles[kind])URL.revokeObjectURL(nxFiles[kind]);
- nxFiles[kind]=URL.createObjectURL(blob);
+/* editor potong audio: layar terbuka dulu, gelombang menyusul */
+const nxFmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function nxFile(kind,input){const f=input.files[0];if(f)nxEdit(kind,f,f.name);input.value=''}
+async function nxRecut(kind){
+ try{const db=await nxDb,q=db.transaction('f').objectStore('f').get(kind+'Src');
+  q.onsuccess=()=>q.result?nxEdit(kind,q.result,nxVip[kind+'Name'],nxVip[kind+'Cut']):toast('Lagu asli tidak ada, pilih lagi');
+ }catch(e){toast('Gagal membuka lagu')}
 }
-['notif','ring'].forEach(async kind=>{
- try{
-  const old=nxVip[kind+'File'];
-  if(old){await nxPut(kind,await(await fetch(old)).blob());delete nxVip[kind+'File'];nxSave('v',2);return}
-  const db=await nxDb,q=db.transaction('f').objectStore('f').get(kind);
-  q.onsuccess=()=>{if(q.result)nxFiles[kind]=URL.createObjectURL(q.result)};
- }catch(e){}
-});
-/* editor potong audio */
-async function nxFile(kind,input){
- const f=input.files[0];if(!f)return;
- nxStop();toast('Membaca audio...');
- let buf;
- try{nxCtx=nxCtx||new (window.AudioContext||window.webkitAudioContext)();buf=await nxCtx.decodeAudioData(await f.arrayBuffer())}
- catch(e){toast('File audio tidak bisa dibaca');return}
- nxCut={kind,buf,start:0,end:buf.duration};
- const slider=(k,label)=>'<label class="vip-f">'+label+' <span id="nx_'+k+'"></span><input type="range" min="0" max="'+buf.duration+'" step="0.1" value="'+nxCut[k]+'" oninput="nxMove(\''+k+'\',+this.value)"></label>';
- openPanel('Potong audio','Geser awal dan akhir, lalu simpan.',
-  '<canvas id="nxWave" width="600" height="120" style="width:100%;height:80px"></canvas>'+slider('start','Mulai')+slider('end','Selesai')+
-  '<button class="vip" onclick="nxPreview()">▶ Dengarkan</button><button class="vip" onclick="nxStop()">■ Berhenti</button><button class="vip on" onclick="nxSaveCut()">Simpan potongan</button><p id="nxSize" class="vip-f"></p><button class="vip" onclick="nxStop();openBasicVip()">← Batal</button>');
- const d=buf.getChannelData(0),step=Math.floor(d.length/200)||1;
- nxCut.peaks=Array.from({length:200},(_,i)=>{let m=0;for(let j=i*step;j<(i+1)*step&&j<d.length;j+=16)m=Math.max(m,Math.abs(d[j]));return m});
- nxDraw();
+function nxClose(){nxStop();if(nxCut){URL.revokeObjectURL(nxCut.url);nxCut=null}$('nxEd')?.remove()}
+function nxEdit(kind,blob,name,range){
+ nxClose();
+ const url=URL.createObjectURL(blob),audio=new Audio(url),c=nxCut={kind,blob,name,url,audio,start:0,end:0,dur:0,peaks:null};
+ const box=document.createElement('div');box.id='nxEd';
+ box.innerHTML='<div class="nx-in"><h2>✂️ Potong lagu</h2><p>🎵 '+escapeHtml(name)+'</p><canvas id="nxWave" width="600" height="160"></canvas><p id="nxRange">Membuka lagu...</p>'+
+  ['start','end'].map(k=>'<div class="nx-row"><button onclick="nxStep(\''+k+'\',-1)">−1 dtk</button><span>'+(k==='start'?'Mulai':'Selesai')+'</span><button onclick="nxStep(\''+k+'\',1)">+1 dtk</button></div>').join('')+
+  '<div class="nx-row"><button onclick="nxPreview()">▶ Dengarkan</button><button onclick="nxStop()">■ Stop</button></div><p id="nxSize"></p><div class="nx-row"><button onclick="nxClose()">Batal</button><button id="nxOk" class="go" onclick="nxSaveCut()">Simpan</button></div></div>';
+ document.body.append(box);
+ const ready=d=>{if(nxCut!==c||c.dur||!isFinite(d))return;c.dur=d;c.start=range?range[0]:0;c.end=range?range[1]:d;nxDraw()};
+ audio.onloadedmetadata=()=>ready(audio.duration);
+ c.decode=blob.arrayBuffer().then(a=>new OfflineAudioContext(1,1,32000).decodeAudioData(a));
+ c.decode.then(buf=>{
+  if(nxCut!==c)return;ready(buf.duration);
+  const d=buf.getChannelData(0),step=Math.floor(d.length/150)||1;
+  c.peaks=Array.from({length:150},(_,i)=>{let m=0;for(let j=i*step;j<(i+1)*step&&j<d.length;j+=32)m=Math.max(m,Math.abs(d[j]));return m});
+  nxDraw();
+ }).catch(()=>{if(nxCut===c)$('nxSize').textContent='Lagu ini tidak bisa dibaca.'});
+ /* geser garis putih langsung di gelombang */
+ const wave=$('nxWave');let side;
+ const at=e=>{const r=wave.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*c.dur};
+ wave.onpointerdown=e=>{const t=at(e);side=Math.abs(t-c.start)<Math.abs(t-c.end)?'start':'end';wave.setPointerCapture(e.pointerId);nxMove(side,t)};
+ wave.onpointermove=e=>{if(side)nxMove(side,at(e))};
+ wave.onpointerup=wave.onpointercancel=()=>side=null;
 }
 function nxDraw(){
- const {peaks,start,end,buf}=nxCut,g=$('nxWave').getContext('2d');g.clearRect(0,0,600,120);
- peaks.forEach((p,i)=>{const t=i/200*buf.duration,h=Math.max(2,p*116);g.fillStyle=t>=start&&t<=end?'#a78bfa':'#55556e';g.fillRect(i*3,60-h/2,2,h)});
- const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
- $('nx_start').textContent=fmt(start);$('nx_end').textContent=fmt(end);
+ const {peaks,start,end,dur}=nxCut,g=$('nxWave').getContext('2d');if(!dur)return;g.clearRect(0,0,600,160);
+ for(let i=0;i<150;i++){const t=i/150*dur,h=peaks?Math.max(4,peaks[i]*140):4;g.fillStyle=t>=start&&t<=end?'#a78bfa':'#55556e';g.fillRect(i*4,80-h/2,3,h)}
+ g.fillStyle='#fff';[start,end].forEach(t=>{const x=Math.min(592,t/dur*600);g.fillRect(x,0,8,160)});
+ $('nxRange').textContent=nxFmt(start)+' sampai '+nxFmt(end)+' (durasi '+nxFmt(end-start)+')'+(peaks?'':', memuat gelombang...');
 }
 function nxMove(k,v){
- nxStop();
- nxCut[k]=k==='start'?Math.max(0,Math.min(v,nxCut.end-.5)):Math.min(nxCut.buf.duration,Math.max(v,nxCut.start+.5));
+ if(!nxCut.dur)return;nxStop();
+ nxCut[k]=k==='start'?Math.max(0,Math.min(v,nxCut.end-.5)):Math.min(nxCut.dur,Math.max(v,nxCut.start+.5));
  $('nxSize').textContent='';nxDraw();
 }
+const nxStep=(k,n)=>nxMove(k,nxCut[k]+n);
 function nxPreview(){
- nxStop();nxCtx.resume();
- nxSrc=nxCtx.createBufferSource();nxSrc.buffer=nxCut.buf;nxSrc.connect(nxCtx.destination);
- nxSrc.start(0,nxCut.start,nxCut.end-nxCut.start);
+ nxStop();const c=nxCut;nxAudio=c.audio;c.audio.currentTime=c.start;
+ c.audio.ontimeupdate=()=>{if(c.audio.currentTime>=c.end)c.audio.pause()};
+ c.audio.play().catch(()=>{});
 }
 function nxWav(data,rate){
  const v=new DataView(new ArrayBuffer(44+data.length*2)),txt=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
@@ -5260,16 +5274,18 @@ function nxWav(data,rate){
  return new Blob([v],{type:'audio/wav'});
 }
 async function nxSaveCut(){
- nxStop();
- const {kind,buf,start,end}=nxCut,rate=32000,len=Math.floor((end-start)*rate);
- const bytes=44+len*2,mb=(bytes/1048576).toFixed(2);
+ nxStop();const c=nxCut;if(!c?.dur)return;
+ const rate=32000,len=Math.floor((c.end-c.start)*rate),bytes=44+len*2,mb=(bytes/1048576).toFixed(2);
  if(bytes>5*1048576){$('nxSize').textContent='Ukuran '+mb+' MB, lebih dari 5 MB. Potong lebih pendek.';return}
+ $('nxOk').disabled=true;$('nxSize').textContent='Menyimpan...';
  try{
-  const off=new OfflineAudioContext(1,len,rate),src=off.createBufferSource();
-  src.buffer=buf;src.connect(off.destination);src.start(0,start,end-start);
-  await nxPut(kind,nxWav((await off.startRendering()).getChannelData(0),rate));
- }catch(e){toast('Gagal menyimpan audio');return}
- if(nxSave(kind,'file')){openBasicVip();toast('Tersimpan, '+mb+' MB')}
+  const buf=await c.decode,off=new OfflineAudioContext(1,len,rate),src=off.createBufferSource();
+  src.buffer=buf;src.connect(off.destination);src.start(0,c.start,c.end-c.start);
+  await nxPut(c.kind,nxWav((await off.startRendering()).getChannelData(0),rate));
+  await nxPut(c.kind+'Src',c.blob);
+ }catch(e){$('nxSize').textContent='Gagal menyimpan lagu.';$('nxOk').disabled=false;return}
+ nxSave(c.kind+'Name',c.name);nxSave(c.kind+'Info',nxFmt(c.start)+' sampai '+nxFmt(c.end)+', '+mb+' MB');nxSave(c.kind+'Cut',[c.start,c.end]);
+ if(nxSave(c.kind,'file')){nxClose();openBasicVip();toast('Tersimpan')}
 }
 /* status langganan di Settings */
 function nxStatus(){
