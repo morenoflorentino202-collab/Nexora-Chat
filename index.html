@@ -4936,5 +4936,62 @@ openAdmin=async function(){
 #mtHead.on{border-color:#34d39988;background:#34d39922}#mtHead.on b{color:#34d399}
 #mtHead.on i{background:#16a34a}#mtHead.on i::after{left:16px}
 </style>
+<style>
+.rc-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:12px;border-radius:16px;background:#ffffff12}
+.rc-tabs button{padding:9px 2px;border:0;border-radius:12px;background:none;color:inherit;font-size:12px;font-weight:800}.rc-tabs button.on{background:#8b5cf6;color:#fff}
+.rc-card{padding:12px;margin-bottom:10px;border:1px solid var(--line);border-radius:16px}.rc-card small{display:block;opacity:.7;margin-top:3px;overflow-wrap:anywhere}
+.rc-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.rc-btns button{padding:10px 4px;border:0;border-radius:11px;background:#ffffff17;color:inherit;font-size:12px;font-weight:700}.rc-btns button.del{background:#dc2626;color:#fff}
+.rc-img{max-width:100%;border-radius:14px}
+</style>
+<script>
+/* PUSAT LAPORAN: Channel, Contacts, Groups, Story */
+let rcTab=0,rcItems=[];
+const rcCard=(title,sub,btns)=>{const i=rcItems.push(btns)-1;return '<div class="rc-card"><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(sub)+'</small><div class="rc-btns">'+btns.map((b,j)=>'<button type="button" class="'+(b[2]||'')+'" onclick="rcItems['+i+']['+j+'][1]()">'+b[0]+'</button>').join('')+'</div></div>'};
+const rcView=(title,html)=>adminPage(title,'<button class="action-btn adm-btn" onclick="reportCenter()">← '+L('Kembali','Back')+'</button>'+html,true);
+const rcList=async name=>{const {data:r,error}=await sb.rpc(name);if(error){toast('Gagal: '+error.message);return []}return r||[]};
+async function rcRun(name,args,ask){if(ask&&!confirm(ask))return;const {error}=await sb.rpc(name,args);if(error)toast('Gagal: '+error.message);reportCenter()}
+async function reportCenter(tab=rcTab){
+ rcTab=tab;rcItems=[];let html='';
+ const view=L('👁 Lihat','👁 View'),prof=L('👤 Profil','👤 View profile'),dismiss=L('✓ Abaikan','✓ Dismiss'),del=L('🗑 Hapus','🗑 Delete');
+ if(tab===0)html=(await rcList('report_list')).map(x=>rcCard(x.name,Number(x.total)+L(' laporan',' reports'),[[view,()=>openChannel(x.id)],[prof,()=>rcChannel(x.id,x.name)],[dismiss,()=>rcRun('report_dismiss',{p_channel:x.id})],[del,async()=>{await removeChannel(x.id);reportCenter()},'del']])).join('');
+ if(tab===1){
+  html=(await rcList('user_report_list')).map(x=>rcCard(x.name||L('Akun','Account'),x.reason||'',[[view,()=>rcView(x.name||'Akun','<p>'+escapeHtml(x.reason||'-')+'</p>')],[prof,()=>rcProfile(x.name)],[dismiss,()=>rcRun('user_report_done',{p_id:x.id})]])).join('');
+  html+=(await rcList('partner_reports')).map(x=>rcCard('@'+x.a+' ↔ @'+x.b,L('Laporan chat acak','Random chat report'),[[view,()=>rcView('Chat',(x.messages||[]).map(m=>'<p><b>@'+escapeHtml(m.from)+'</b>: '+escapeHtml(m.body)+'</p>').join('')||'-')],[dismiss,()=>rcRun('partner_report_done',{p_room:x.id})],['👤 @'+escapeHtml(x.a),()=>rcProfile(x.a)],['👤 @'+escapeHtml(x.b),()=>rcProfile(x.b)]])).join('');
+ }
+ if(tab===2)html=(await rcList('adm_groups')).map(x=>rcCard(x.name,x.members+L(' anggota',' members'),[[view,()=>rcMembers(x.id,x.name)],[del,()=>rcRun('adm_delete_group',{p_id:x.id},L('Hapus grup dan semua pesannya?','Delete this group and all messages?')),'del']])).join('');
+ if(tab===3)html=(await rcList('adm_stories')).map(x=>rcCard(x.name,x.body||L('Foto','Photo'),[[view,async()=>{const u=x.image_path&&(await sb.storage.from('chat').createSignedUrl(x.image_path,600)).data?.signedUrl;rcView(x.name,(u?'<img class="rc-img" alt="" src="'+escapeHtml(u)+'">':'')+'<p>'+escapeHtml(x.body||'')+'</p>')}],[prof,()=>rcProfile(x.name)],[del,()=>rcRun('adm_delete_story',{p_id:x.id},L('Hapus story ini?','Delete this story?')),'del']])).join('');
+ if(rcTab!==tab)return;
+ adminPage(L('Pusat Laporan','Report center'),'<div class="rc-tabs">'+['Channel','Contacts','Groups','Story'].map((t,i)=>'<button type="button" class="'+(i===tab?'on':'')+'" onclick="reportCenter('+i+')">'+t+'</button>').join('')+'</div>'+(html||'<p class="st-none">'+L('Tidak ada data','Nothing here')+'</p>'),true);
+}
+async function rcProfile(who){
+ const q=()=>sb.from('profiles').select('id,usn,display_name,avatar_url,role');
+ let {data:r}=await q().eq('usn',who).limit(5);
+ if(!r?.length)({data:r}=await q().eq('display_name',who).limit(5));
+ if(!r?.length){toast(L('Profil tidak ditemukan','Profile not found'));return}
+ rcItems=[];
+ rcView(L('Profil','Profile'),r.map(p=>(p.avatar_url?'<img class="rc-img" style="width:96px;height:96px;border-radius:50%;object-fit:cover" alt="" src="'+escapeHtml(p.avatar_url)+'">':'')+rcCard(p.display_name||p.usn,'@'+p.usn+' · '+(p.role||'user'),data.role==='owner'&&p.role!=='owner'?[['⛔ Suspend',()=>rcRun('owner_suspend',{p_id:p.id,p_on:true},L('Suspend akun ini?','Suspend this account?')),'del']]:[])).join(''));
+}
+async function rcMembers(id,name){
+ const {data:r,error}=await sb.rpc('adm_group_members',{p_id:id});
+ if(error){toast('Gagal: '+error.message);return}
+ rcItems=[];
+ rcView(name,r.map(m=>rcCard(m.name,'@'+m.usn,[[L('👤 Profil','👤 View profile'),()=>rcProfile(m.usn)]])).join(''));
+}
+async function rcChannel(id,name){
+ const {data:c}=await sb.from('channels').select('*').eq('id',id).maybeSingle();
+ const owner=c?.owner||c?.owner_id||c?.created_by;
+ const {data:p}=owner?await sb.from('profiles').select('usn').eq('id',owner).maybeSingle():{data:null};
+ rcItems=[];
+ rcView(name,rcCard(name,(c?.description||c?.about||'')+(p?' · @'+p.usn:''),p?[[L('👤 Profil pemilik','👤 Owner profile'),()=>rcProfile(p.usn)]]:[]));
+}
+const adminBeforeCenter=openAdmin;
+openAdmin=async function(){
+ await adminBeforeCenter();
+ const body=$('adminView')?.querySelector('.adm-body');if(!body)return;
+ body.querySelectorAll('[onclick^="admReports("],[onclick^="partnerReports("],[onclick^="userReports("],[onclick^="admStories("],[onclick^="admGroups("]').forEach(x=>x.remove());
+ body.insertAdjacentHTML('beforeend',admRow('🚩',L('Pusat Laporan','Report center'),'Channel · Contacts · Groups · Story','reportCenter(0)'));
+};
+</script>
 </body>
 </html>
