@@ -2253,11 +2253,12 @@ async function openReplied(owner,id,when){
  const v=$('storyView');if(v)v.style.zIndex=3000;
 }
 function specialBody(m,mine){
+ setTimeout(fillCalls,300);
  const body=m.body||'';
  const call=body.match(/^(📹 Panggilan video|📞 Panggilan suara)/);
  if(call){
   const video=body.startsWith('📹');
-  return '<button type="button" class="log-call" onclick="event.stopPropagation();startCall('+video+')"><span>'+(video?IC.video:IC.phone)+'</span><span><b>'+(video?'Panggilan video':'Panggilan suara')+'</b><small>'+(mine?'↗ Keluar':'↙ Masuk')+' · ketuk untuk telepon lagi</small></span></button>';
+  return '<button type="button" class="log-call" onclick="event.stopPropagation();startCall('+video+')"><span>'+(video?IC.video:IC.phone)+'</span><span><b>'+(video?'Panggilan video':'Panggilan suara')+'</b><small>'+(mine?'↗ Keluar':'↙ Masuk')+'</small><small data-call="'+((body.match(/#nx:([0-9a-f-]{36})/)||[])[1]||'')+'"></small></span></button>';
  }
  if(body.startsWith('↩ Story: '))return '<div class="dm-quote" style="cursor:pointer" onclick="event.stopPropagation();openReplied(\''+(mine?m.recipient:me)+'\',\''+storyIdOf(body)+'\',\''+m.created_at+'\')"><b>'+(mine?'Story teman':'Story kamu')+'</b><br>📷 Ketuk untuk lihat</div>'+escapeHtml(body.slice(9).replace(/[\u200B-\u200D\u2060]/g,''));
  return null;
@@ -4663,6 +4664,7 @@ function join(id,other,video,out){
 }
 function finish(message){
  const call=c;if(!call)return;c=null;
+ if(call.live||call.out)sb.rpc('set_call_result',{p_call:call.id,p_seconds:call.since?Math.max(1,Math.round((Date.now()-call.since)/1000)):0}).then(()=>{delete callInfo[call.id];fillCalls()});
  stopRing();clearInterval(call.clock);clearInterval(call.hello);clearTimeout(call.timeout);clearTimeout(call.lost);
  call.stream?.getTracks().forEach(t=>t.stop());call.pc?.close();
  document.getElementById('nxc')?.remove();
@@ -5063,6 +5065,39 @@ const adminBeforeRestartAll=openAdmin;
 openAdmin=async function(){
  await adminBeforeRestartAll();
  $('adminView')?.querySelector('.adm-body').insertAdjacentHTML('beforeend',admRow('♻️',L('Restart semua pengguna','Restart all users'),L('Semua aplikasi memuat versi terbaru','Every app loads the latest version'),'restartAll()'));
+};
+</script>
+<script>
+/* durasi & panggilan tak terjawab */
+const callInfo={};let callBusy=false;
+async function fillCalls(){
+ const els=[...document.querySelectorAll('small[data-call]:empty')].filter(x=>x.dataset.call);
+ const need=[...new Set(els.map(x=>x.dataset.call))].filter(id=>!(id in callInfo));
+ if(need.length&&!callBusy){
+  callBusy=true;const {data:r}=await sb.rpc('get_call_results',{p_calls:need});callBusy=false;
+  r?.forEach(x=>callInfo[x.call_id]=x.seconds);
+ }
+ for(const x of els){
+  const n=callInfo[x.dataset.call];if(n===undefined)continue;
+  x.textContent=n?L('Durasi ','Duration ')+mmss(n):L('Tak terjawab','Missed');x.style.color=n?'':'#f87171';
+ }
+}
+/* penonton story */
+const viewStoryBeforeViews=viewStory;
+viewStory=function(user,i){
+ viewStoryBeforeViews(user,i);
+ const v=$('storyView'),x=feed.filter(y=>y.user_id===user)[i];
+ v?.querySelector('.story-eye')?.remove();
+ if(!v||!x)return;
+ if(user!==me){sb.rpc('mark_story_view',{p_story:x.id}).then(()=>{});return}
+ const b=document.createElement('button');b.type='button';b.className='story-eye';b.textContent='👁 ...';
+ b.style.cssText='position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));border:0;border-radius:99px;padding:10px 18px;background:#000b;color:#fff';
+ v.appendChild(b);
+ sb.rpc('story_viewers',{p_story:x.id}).then(({data:r,error})=>{
+  if(error){b.remove();return}
+  b.textContent='👁 '+r.length+L(' dilihat',' views');
+  b.onclick=e=>{e.stopPropagation();v.remove();openPanel(L('Dilihat oleh','Viewed by'),'',r.map(p=>'<div class="set-row"><div class="set-text"><strong>'+escapeHtml(p.name)+'</strong><small>'+new Date(p.seen_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')||'<p>'+L('Belum ada yang melihat','No views yet')+'</p>')};
+ });
 };
 </script>
 </body>
