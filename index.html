@@ -4852,10 +4852,42 @@ async function setMaint(text){if(!await admCall('adm_set_maintenance',{p_text:te
  maintCh?.send({type:'broadcast',event:'changed',payload:{}});
  checkMaint();
  toast(text?'Pemeliharaan dinyalakan':'Pemeliharaan dimatikan')}
+/* owner/admin: restart begitu versi baru ada di server. Pengguna: setelah pemeliharaan selesai */
+function restartScreen(title,text,later){
+ if(document.getElementById('restartBox'))return;
+ const v=document.createElement('div');v.id='restartBox';
+ v.style.cssText='position:fixed;inset:0;z-index:4001;display:grid;place-content:center;justify-items:center;gap:14px;padding:32px;text-align:center;background:#14142af2;color:#fff';
+ v.innerHTML='<div style="font-size:54px">🔄</div><h2>'+title+'</h2><p>'+text+'</p><button type="button" class="action-btn primary" style="min-width:200px;padding:15px" onclick="restartApp()">'+L('Mulai ulang','Restart')+'</button>'+(later?'<button type="button" class="action-btn" style="min-width:200px" onclick="skipRestart()">'+L('Nanti','Later')+'</button>':'');
+ document.body.appendChild(v);
+}
+let newStamp=0,skippedStamp=0;
+function skipRestart(){skippedStamp=newStamp;document.getElementById('restartBox')?.remove()}
+async function checkVersion(){
+ try{
+  const res=await fetch(location.pathname+'?c='+Date.now(),{method:'HEAD',cache:'no-store'});
+  const server=Date.parse(res.headers.get('last-modified')),mine=Date.parse(document.lastModified);
+  if(!res.ok||!(server-mine>5000)||server===skippedStamp)return;
+  newStamp=server;
+  restartScreen(L('Versi baru tersedia','New version available'),L('Mulai ulang untuk mencobanya sebelum pengguna lain.','Restart to try it before other users.'),true);
+ }catch(e){}
+}
+function askRestart(active){
+ if(isStaff()){checkVersion();return}
+ try{
+  if(active){localStorage.setItem('nx-need-restart','1');document.getElementById('restartBox')?.remove();return}
+  if(!localStorage.getItem('nx-need-restart'))return;
+ }catch(e){return}
+ restartScreen(L('Pembaruan selesai','Update complete'),L('Mulai ulang untuk memakai versi terbaru.','Restart to use the latest version.'));
+}
+function restartApp(){
+ try{localStorage.removeItem('nx-need-restart')}catch(e){}
+ location.replace(location.pathname+'?v='+Date.now()); /* lewati cache lama */
+}
 async function checkMaint(){
  if(!sb||!me||document.hidden)return;
  const {data:text,error}=await sb.rpc('get_maintenance');if(error)return;
  maintOn=!!text;
+ askRestart(!!text);
  const mh=document.getElementById('mtHead');if(mh){mh.hidden=!isStaff();mh.classList.toggle('on',maintOn);mh.querySelector('b').textContent=maintOn?'Active':'Not Active'}
  document.querySelectorAll('.mt-state').forEach(x=>{x.textContent=x.dataset.label+' : '+(text?'🟢 Active':'🔴 Not Active')});
  let v=document.getElementById('maint');
