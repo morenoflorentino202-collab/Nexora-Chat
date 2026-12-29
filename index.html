@@ -1115,7 +1115,7 @@ html.light .mobile-chat-list .search{background:#efedf6}
 var badgeMap=new Map();
 const RAINBOW='<i class="nx-rain" role="img" aria-label="Terverifikasi Pelangi"></i>';
 function badgeIcon(style){return style==='rainbow'?RAINBOW:BADGE}
-function vb(x){const st=x&&(badgeMap.get('account:'+x.id)||badgeMap.get('key:'+x.key));return st?badgeIcon(st):''}
+function vb(x){const st=x&&(badgeMap.get('account:'+x.id)||badgeMap.get('key:'+x.key));const ref=x&&(x.id||x.key);return (st?badgeIcon(st):'')+(ref?'<i class="nx-tag" data-ref="'+escapeHtml(String(ref))+'"></i>':'')}
 function chb(c){return c.verified?badgeIcon(badgeMap.get('channel:'+c.id)):''}
 const $=id=>document.getElementById(id);
 let STORAGE='nexora_prototype_v2';
@@ -5145,8 +5145,11 @@ window.addEventListener('click',e=>{
 .nx-row>button,.nx-row>label{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--white);text-align:center;cursor:pointer}
 .nx-row>span{flex:1}.nx-row>.go{background:#8b5cf6;color:#fff}
 .vip-f small{display:block}
-.nx-t1{--nx:#cd7f32}.nx-t2{--nx:#c0c7d1}.nx-t3{--nx:#ffc933}
-.nx-me{color:var(--nx)!important;-webkit-text-fill-color:var(--nx)!important}
+.nx-t1{--nx:#cd7f32;--nx2:#ffe0b8}.nx-t2{--nx:#aab4c3;--nx2:#fff}.nx-t3{--nx:#ffb800;--nx2:#fff6c2}
+.nx-me{background-image:linear-gradient(110deg,var(--nx) 35%,var(--nx2) 50%,var(--nx) 65%)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:var(--nx)!important;-webkit-text-fill-color:transparent!important;filter:drop-shadow(0 0 4px var(--nx));animation:nxShine 2.2s linear infinite}
+.nx-t4{--nx:#d65bff;background-image:linear-gradient(90deg,#ff4d6d,#ffa31a,#ffe600,#3ddc84,#2ec5ff,#a66bff,#ff4d6d)!important;animation:nxShine 3s linear infinite,nxHue 6s linear infinite}
+@keyframes nxShine{from{background-position:200% 0}to{background-position:0 0}}
+@keyframes nxHue{to{filter:drop-shadow(0 0 4px var(--nx)) hue-rotate(360deg)}}
 .nx-me::after{content:' 👑';-webkit-text-fill-color:initial}
 .vip-f{display:block;margin-top:14px;font-size:13px}
 .vip-f select,.vip-f input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--white)}
@@ -5341,8 +5344,9 @@ function openSubsSetting(){
 nxStatus();setInterval(nxStatus,5000);
 /* NameTag: warnai nama sendiri di semua tampilan (hanya di HP ini) */
 function nxPaint(){
- const t=data.premium||nxVip.adKey===data.key?nxTier():0,name=String(data.name||'').trim();
- document.querySelectorAll('.nx-me').forEach(e=>e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3'));
+ const t=data.role==='owner'?4:data.premium||nxVip.adKey===data.key?nxTier():0,name=String(data.name||'').trim();
+ document.querySelectorAll('.nx-me').forEach(e=>e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4'));
+ nxOthers();
  if(!t||!name)return;
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  for(let n;(n=w.nextNode());){
@@ -5350,6 +5354,30 @@ function nxPaint(){
   if((text===name||text.startsWith(name+' · '))&&!p.closest('script,style,textarea,select'))p.classList.add('nx-me','nx-t'+t);
  }
 }
+/* NameTag orang lain (butuh nametag.sql) */
+const nxTags=new Map();
+let nxBusy=false;
+async function nxOthers(){
+ const tags=[...document.querySelectorAll('.nx-tag')];
+ tags.forEach(e=>{const c=nxTags.get(e.dataset.ref);if(c?.t)e.parentElement.classList.add('nx-me','nx-t'+c.t)});
+ const need=[...new Set(tags.map(e=>e.dataset.ref))].filter(r=>!(Date.now()-nxTags.get(r)?.at<60000));
+ if(!need.length||nxBusy)return;
+ nxBusy=true;
+ try{
+  const {data:rows,error}=await sb.rpc('get_nametags',{p_refs:need.slice(0,200)});
+  if(!error){need.forEach(r=>nxTags.set(r,{t:0,at:Date.now()}));(rows||[]).forEach(x=>nxTags.set(x.ref,{t:x.tier,at:Date.now()}));setTimeout(nxPaint,0)}
+ }catch(e){}
+ nxBusy=false;
+}
+/* kirim NameTag dari iklan ke server */
+let nxSent='';
+async function nxSync(){
+ if(nxVip.adKey!==data.key)return;
+ const t=[3,2,1].find(n=>Date.now()<nxVip[nxKey(n)]);if(!t)return;
+ const mark=data.key+t+nxVip[nxKey(t)];if(mark===nxSent)return;
+ try{const {error}=await sb.rpc('set_nametag',{p_tier:t,p_until:new Date(nxVip[nxKey(t)]).toISOString()});if(!error)nxSent=mark}catch(e){}
+}
+setInterval(nxSync,10000);
 let nxWait;
 new MutationObserver(()=>{if(!nxWait)nxWait=setTimeout(()=>{nxWait=0;nxPaint()},150)}).observe(document.body,{childList:true,subtree:true,characterData:true});
 nxPaint();setInterval(nxPaint,5000);
