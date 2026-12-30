@@ -3688,7 +3688,7 @@ recordVoice=async function(){
 };
 /* LOBBY: nama, foto, dan semua harus Ready */
 const okPic=u=>typeof u==='string'&&u.startsWith('https://cogczsmwbczvuihrthxi.supabase.co/');
-const myCard=()=>({id:net.id,name:String(data.name||'Player').slice(0,24),avatar:data.avatar||'',ready:!!net.ready});
+const myCard=()=>({id:net.id,name:String(data.name||'Player').slice(0,24),avatar:data.avatar||'',uid:me,ready:!!net.ready});
 const face2=p=>okPic(p?.avatar)?'<img alt="" src="'+escapeHtml(p.avatar)+'">':escapeHtml(String(p?.name||'?').charAt(0).toUpperCase());
 lobby=function(){
  const body=arena(GAMES[net.game],1);backLeaves();
@@ -3704,7 +3704,7 @@ handle=function(t,d){
  if(t==='join'){if(net.host&&!net.playing){net.players=net.players||[myCard()];send('lobby',{ids:net.players.map(p=>p.id),players:net.players,hello:d.id})}return}
  if(t==='me'){
   if(!net.host||net.playing)return;
-  const i=net.players.findIndex(p=>p.id===d.id),card={id:String(d.id),name:String(d.name).slice(0,24),avatar:okPic(d.avatar)?d.avatar:'',ready:!!d.ready};
+  const i=net.players.findIndex(p=>p.id===d.id),card={id:String(d.id),name:String(d.name).slice(0,24),avatar:okPic(d.avatar)?d.avatar:'',uid:/^[\w-]{1,64}$/.test(d.uid||'')?d.uid:'',ready:!!d.ready};
   if(i<0){if(net.players.length>=4)return;net.players.push(card)}else net.players[i]=card;
   share();return;
  }
@@ -5967,5 +5967,310 @@ async function nxBuy(tier,button){
 #modalFields .nx-plan.best .nx-buy{background:#8b5cf6;color:#fff}
 .nx-have{display:block;text-align:center;font-size:13px;color:var(--muted)}
 </style>
+<style>
+#hub button.mz-card{grid-column:1/-1;background:linear-gradient(145deg,#22c55e,#0e7490)}
+.mz{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}
+.mz-stage{flex:1;min-height:0;position:relative;margin:0 8px}
+.mz-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.mz-count{position:absolute;inset:0;display:grid;place-items:center;font:800 76px Outfit,sans-serif;text-shadow:0 4px 18px #000;pointer-events:none}
+.mz-bottom{flex:none;padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+.mz-info{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.mz-info button{border:1px solid #fff3;border-radius:10px;background:none;color:#fff;padding:4px 10px;font-size:12px}
+.mz-pad{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(2,50px);gap:6px;justify-content:center;margin:6px 0}
+.mz-pad button{border:1px solid #a78bfa66;border-radius:16px;background:#8b5cf633;color:#fff;font-size:22px;touch-action:none;-webkit-user-select:none;user-select:none}
+.mz-pad button:active{background:#8b5cf6}
+.mz-pad [data-d="0"]{grid-area:1/2}.mz-pad [data-d="3"]{grid-area:2/1}.mz-pad [data-d="2"]{grid-area:2/2}.mz-pad [data-d="1"]{grid-area:2/3}
+.mz-rank{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mz-row{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 7px;border-radius:12px;background:#ffffff0f;border-left:4px solid var(--c)}
+.mz-face{flex:none;width:24px;height:24px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--c)}
+.mz-face img{width:100%;height:100%;object-fit:cover}
+.mz-row>div{min-width:0;font-size:11px}
+.mz-nm{display:flex;align-items:center;gap:3px;min-width:0;width:fit-content;max-width:100%}
+.mz-nm>b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mz-nm>:not(b){flex:none}
+.mz-row small{color:#c9c5e6}
+.mz-pick{width:100%;max-width:400px;margin:auto;padding:14px;text-align:center}
+.mz-pick button{display:flex;justify-content:space-between;align-items:center;width:100%;margin:9px 0;padding:16px;border:0;border-radius:18px;color:#fff;font-weight:800;font-size:17px}
+.mz-pick button small{font-weight:600;font-size:12px;opacity:.9}
+#nxResult.mz-end{align-items:flex-end;padding:0;background:linear-gradient(transparent 20%,#0b0a16ee 60%)}
+#nxResult.mz-end>div{max-width:480px;max-height:68%;overflow:auto;padding:14px 14px calc(14px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0}
+#nxResult.mz-end h2{margin:2px 0 8px;font-size:19px}
+.mz-res{display:flex;align-items:center;gap:8px;margin:5px 0;padding:7px 10px;border-radius:14px;background:#ffffff0d;text-align:left}
+.mz-res>div{flex:1;min-width:0}
+.mz-res small{display:block;font-size:11px;color:#c9c5e6}
+.mz-res strong{font-size:14px;white-space:nowrap}
+#nxResult.mz-end i{font-size:inherit}
+#nxResult.mz-end #netAgain{margin:10px 0 0}
+.mz-note{font-size:12px;color:#c9c5e6;margin:6px 0}
+</style>
+<script>
+/* LABIRIN: 1-4 pemain. Memakai ruang game yang sudah ada, labirin dibuat dari seed yang sama di semua HP */
+(function(){
+GAMES.maze='Labirin Nexora';
+GART.maze=['🌀','#22c55e','#0e7490'];
+const LEVELS=[
+ {n:'Easy',w:9,h:11,limit:90,c:'#16a34a'},
+ {n:'Normal',w:13,h:17,limit:150,c:'#2563eb'},
+ {n:'Hard',w:19,h:25,limit:240,c:'#d97706'},
+ {n:'Extreme',w:27,h:35,limit:360,c:'#be123c'}];
+const DIR=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]]; // atas, kanan, bawah, kiri
+const MEDAL=['🥇','🥈','🥉','4'];
+let wins={},winRoom='';
+
+/* labirin: tiap sel menyimpan bit arah yang terbuka */
+function build(w,h,rand){
+ const cell=new Uint8Array(w*h),seen=new Uint8Array(w*h),stack=[0];seen[0]=1;
+ while(stack.length){
+  const at=stack[stack.length-1],x=at%w,y=at/w|0;
+  const next=DIR.map((d,i)=>[x+d[0],y+d[1],i]).filter(([a,b])=>a>=0&&b>=0&&a<w&&b<h&&!seen[b*w+a]);
+  if(!next.length){stack.pop();continue}
+  const [a,b,i]=next[rand()*next.length|0],to=b*w+a;
+  cell[at]|=DIR[i][2];cell[to]|=DIR[(i+2)%4][2];seen[to]=1;stack.push(to);
+ }
+ return cell;
+}
+/* jarak tiap sel ke finish, untuk persentase kemajuan */
+function distances(cell,w){
+ const dist=Array(cell.length).fill(-1),queue=[cell.length-1];dist[cell.length-1]=0;
+ for(let k=0;k<queue.length;k++){const at=queue[k];DIR.forEach(d=>{if(cell[at]&d[2]){const to=at+d[0]+d[1]*w;if(dist[to]<0){dist[to]=dist[at]+1;queue.push(to)}}})}
+ return dist;
+}
+const clock=ms=>{const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0')};
+const person=i=>net.players?.find(p=>p.id===net.ids[i])||{name:'P'+(i+1)};
+const nameTag=p=>'<span class="mz-nm"><b>'+escapeHtml(String(p.name))+'</b>'+(p.uid?vb({id:p.uid}):'')+'</span>';
+const face=(p,i)=>'<span class="mz-face" style="--c:'+COL[i]+'">'+face2(p)+'</span>';
+
+function screen(){const body=arena(GAMES.maze,1);backLeaves();return body}
+
+function mazePlay(){
+ $('nxResult')?.remove();
+ const mine=net;
+ if(winRoom!==net.code+net.ids.join()){wins={};winRoom=net.code+net.ids.join()}
+ net.round=0;
+ const body=screen();
+ body.innerHTML='<div class="mz-pick"><h2>'+L('Pilih tingkat','Choose level')+'</h2>'+(net.host
+  ?LEVELS.map((v,i)=>'<button style="background:'+v.c+'" data-l="'+i+'"><span>'+v.n+'</span><small>'+v.w+'×'+v.h+' · '+v.limit/60+L(' menit',' min')+'</small></button>').join('')
+  :'<p>'+L('Menunggu pembuat ruang memilih tingkat...','Waiting for the host to choose...')+'</p>')+'</div>';
+ body.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{if(net===mine&&!net.round){net.round=1;emit('mzgo',{level:Number(b.dataset.l),seed:crypto.getRandomValues(new Uint32Array(1))[0]|0})}});
+ net.on=(t,d)=>{if(t==='mzgo'&&LEVELS[d.level]){net.round=1;race(d.level,d.seed)}};
+}
+
+function race(level,seed){
+ const mine=net,V=LEVELS[level],{w,h}=V,cell=build(w,h,rng(seed)),dist=distances(cell,w),goal=w*h-1,full=dist[0];
+ const pos=net.ids.map(()=>0),result={},pct=net.ids.map(()=>0);
+ let steps=0,sentAt=0,sendWait=0,over=false,raf=0,holdT=0,holdI=0,shown=-1;
+ const startAt=performance.now()+3000;
+ const body=screen();
+ body.innerHTML='<div class="mz"><div class="mz-stage"><canvas></canvas><div class="mz-count">3</div></div><div class="mz-bottom">'
+  +'<div class="mz-info"><span style="color:'+COL[net.no]+'">● '+L('Kamu','You')+'</span><span class="mz-time">0:00.00</span><span>'+V.n+'</span><button class="mz-quit">'+L('Menyerah','Give up')+'</button></div>'
+  +'<div class="mz-pad">'+['▲','▶','▼','◀'].map((a,i)=>'<button data-d="'+i+'">'+a+'</button>').join('')+'</div>'
+  +'<div class="mz-rank"></div></div></div>';
+ const canvas=body.querySelector('canvas'),stage=canvas.parentElement,count=body.querySelector('.mz-count'),timeEl=body.querySelector('.mz-time'),rankEl=body.querySelector('.mz-rank');
+
+ const order=()=>net.ids.map((_,i)=>i).sort((a,b)=>{const x=result[a]?.ms??Infinity,y=result[b]?.ms??Infinity;return x!==y?(x<y?-1:1):pct[b]-pct[a]});
+ const status=i=>result[i]?(result[i].ms===null?L('Gagal','Out'):'✓ '+clock(result[i].ms)):pct[i]+'%';
+ let lastRank='';
+ function ranking(){
+  const html=order().map(i=>{const p=person(i);return '<div class="mz-row" style="--c:'+COL[i]+'">'+face(p,i)+'<div>'+nameTag(p)+'<small>'+status(i)+(wins[net.ids[i]]?' · 🏆'+wins[net.ids[i]]:'')+'</small></div></div>'}).join('');
+  if(html!==lastRank){lastRank=html;rankEl.innerHTML=html}
+ }
+ function draw(){
+  const ratio=Math.min(3,window.devicePixelRatio||1),W=stage.clientWidth,H=stage.clientHeight;
+  if(!W||!H)return;
+  if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)}
+  const g=canvas.getContext('2d');g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
+  const s=Math.min((W-4)/w,(H-4)/h),ox=(W-s*w)/2,oy=(H-s*h)/2;
+  g.fillStyle='#14122b';g.fillRect(ox,oy,s*w,s*h);
+  g.fillStyle='#22c55e';g.fillRect(ox+(w-1)*s+s*.12,oy+(h-1)*s+s*.12,s*.76,s*.76);
+  g.strokeStyle='#c4b5fd';g.lineWidth=Math.max(1.2,s*.12);g.lineCap='round';g.beginPath();
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const c=cell[y*w+x],l=ox+x*s,t=oy+y*s;
+   if(!(c&1)){g.moveTo(l,t);g.lineTo(l+s,t)}
+   if(!(c&8)){g.moveTo(l,t);g.lineTo(l,t+s)}
+   if(x===w-1){g.moveTo(l+s,t);g.lineTo(l+s,t+s)}
+   if(y===h-1){g.moveTo(l,t+s);g.lineTo(l+s,t+s)}
+  }
+  g.stroke();
+  // pemain lain dulu, diri sendiri paling atas
+  net.ids.map((_,i)=>i).sort(i=>i===net.no?1:-1).forEach(i=>{
+   const x=ox+(pos[i]%w+.5)*s,y=oy+((pos[i]/w|0)+.5)*s,me2=i===net.no;
+   g.globalAlpha=me2?1:.75;g.fillStyle=COL[i];g.beginPath();g.arc(x,y,s*(me2?.36:.28),0,7);g.fill();
+   if(me2){g.strokeStyle='#fff';g.lineWidth=Math.max(1,s*.09);g.stroke()}
+  });
+  g.globalAlpha=1;
+ }
+ function finishMe(ms){
+  if(result[net.no]||over)return;
+  stopHold();emit('mzdone',{no:net.no,ms,steps,pct:pct[net.no]});
+ }
+ function sendPos(){
+  const wait=250-(performance.now()-sentAt);
+  if(wait>0){if(!sendWait)sendWait=setTimeout(()=>{sendWait=0;if(net===mine)sendPos()},wait);return}
+  sentAt=performance.now();send('mzpos',{no:net.no,at:pos[net.no],pct:pct[net.no]});
+ }
+ function move(i){
+  if(net!==mine||over||result[net.no]||performance.now()<startAt)return;
+  const at=pos[net.no],d=DIR[i];if(!(cell[at]&d[2]))return;
+  const to=at+d[0]+d[1]*w;pos[net.no]=to;steps++;
+  pct[net.no]=Math.max(pct[net.no],Math.max(0,Math.round((1-dist[to]/full)*100)));
+  sendPos();draw();ranking();
+  if(to===goal){navigator.vibrate?.(120);finishMe(Math.round(performance.now()-startAt))}
+ }
+ function stopHold(){clearTimeout(holdT);clearInterval(holdI)}
+ function hold(i){stopHold();move(i);holdT=setTimeout(()=>holdI=setInterval(()=>move(i),110),220)}
+ body.querySelectorAll('[data-d]').forEach(b=>{
+  const i=Number(b.dataset.d);
+  b.onpointerdown=e=>{e.preventDefault();hold(i)};
+  b.onpointerup=b.onpointercancel=b.onpointerleave=stopHold;
+  b.oncontextmenu=e=>e.preventDefault();
+ });
+ const key=e=>{const i=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(i>=0){e.preventDefault();move(i)}};
+ document.addEventListener('keydown',key);
+ body.querySelector('.mz-quit').onclick=()=>finishMe(null);
+
+ function end(){
+  if(over)return;over=true;stopHold();
+  net.ids.forEach((_,i)=>{result[i]??={ms:null,steps:null}});
+  const list=order(),done=list.filter(i=>result[i].ms!==null),first=done[0];
+  if(first!==undefined&&net.ids.length>1)wins[net.ids[first]]=(wins[net.ids[first]]||0)+1;
+  const thrifty=done.length>1?done.reduce((a,b)=>result[b].steps<result[a].steps?b:a):null;
+  let record='';
+  const my=result[net.no].ms;
+  if(my!==null){
+   let best=0;try{best=Number(localStorage.getItem('nx_maze_'+level))||0}catch(e){}
+   if(!best||my<best){try{localStorage.setItem('nx_maze_'+level,my)}catch(e){}record=L('Rekor baru kamu di ','Your new record on ')+V.n+': '+clock(my)}
+   else record=L('Rekor kamu di ','Your record on ')+V.n+': '+clock(best);
+  }
+  const title=first===undefined?L('Tidak ada yang finish','Nobody finished'):first===net.no?'🏆 '+L('Kamu juara!','You win!'):'🏆 '+escapeHtml(String(person(first).name))+L(' juara!',' wins!');
+  net.playing=false;votes=[];ranking();
+  $('arena').insertAdjacentHTML('beforeend','<div id="nxResult" class="mz-end"><div><h2>'+title+'</h2>'+list.map((i,n)=>{
+   const r=result[i],p=person(i),ok=r.ms!==null,extra=[];
+   if(ok){extra.push(r.steps+L(' langkah',' steps'));if(i===first)extra.push('⚡ '+L('Tercepat','Fastest'));else extra.push('+'+((r.ms-result[first].ms)/1000).toFixed(2)+'s');if(i===thrifty)extra.push('👣 '+L('Paling hemat','Fewest steps'))}
+   else extra.push(L('Tidak selesai','Did not finish')+' · '+pct[i]+'%');
+   if(wins[net.ids[i]])extra.push('🏆 '+wins[net.ids[i]]+'×');
+   return '<div class="mz-res"><b>'+(ok?MEDAL[n]:'–')+'</b>'+face(p,i)+'<div>'+nameTag(p)+'<small>'+extra.join(' · ')+'</small></div><strong>'+(ok?clock(r.ms):'DNF')+'</strong></div>';
+  }).join('')+(record?'<div class="mz-note">'+record+'</div>':'')+'<button id="netAgain" onclick="voteAgain()">'+L('Main lagi','Play again')+' (0/'+net.ids.length+')</button></div></div>');
+ }
+
+ net.on=(t,d)=>{
+  if(!(d.no>=0&&d.no<net.ids.length))return;
+  if(t==='mzpos'){if(d.no!==net.no&&d.at>=0&&d.at<cell.length){pos[d.no]=d.at|0;pct[d.no]=Math.min(100,Number(d.pct)||0);draw();ranking()}}
+  else if(t==='mzdone'&&!result[d.no]&&!over){
+   result[d.no]={ms:d.ms===null?null:Number(d.ms),steps:Number(d.steps)||0};
+   pct[d.no]=d.ms===null?Math.min(100,Number(d.pct)||0):100;
+   if(d.ms!==null)pos[d.no]=goal;
+   draw();ranking();
+   if(Object.keys(result).length===net.ids.length)end();
+  }
+ };
+
+ function frame(){
+  if(net!==mine||!canvas.isConnected)return;
+  const now=performance.now(),left=Math.ceil((startAt-now)/1000),run=Math.max(0,now-startAt);
+  const label=left>0?String(left):run<700?'GO!':'';
+  if(count.textContent!==label)count.textContent=label;
+  if(!over){
+   const mineMs=result[net.no]?.ms;
+   timeEl.textContent=clock(mineMs??Math.min(run,V.limit*1000));
+   if(run>V.limit*1000&&!result[net.no])finishMe(null);
+   if(run>V.limit*1000+4000)end(); // ada pemain yang terputus
+  }
+  const size=stage.clientWidth*10000+stage.clientHeight;
+  if(size!==shown){shown=size;draw()}
+  raf=requestAnimationFrame(frame);
+ }
+ stopGame=()=>{cancelAnimationFrame(raf);stopHold();clearTimeout(sendWait);document.removeEventListener('keydown',key)};
+ ranking();draw();raf=requestAnimationFrame(frame);
+}
+
+/* sambungkan ke sistem game yang sudah ada */
+const playOther=play;
+play=function(){if(net.game!=='maze'){playOther();return}mazePlay()};
+
+const lobbyOther=lobby;
+lobby=function(){
+ lobbyOther();
+ // centang dan NameTag juga tampil di lobby
+ document.querySelectorAll('#arena .lb-card:not(.empty)>b').forEach((b,i)=>{const p=net.players?.[i];if(p?.uid)b.insertAdjacentHTML('beforeend',vb({id:p.uid}))});
+};
+
+const leaveOther=leaveNet;
+leaveNet=function(){
+ if(net?.game==='maze'&&net.playing&&!net.solo)send('mzdone',{no:net.no,ms:null,steps:0,pct:0});
+ if(net?.solo){net=null;return}
+ leaveOther();
+};
+
+window.mazeSolo=function(){
+ leaveNet();closeModal();
+ const id='solo';
+ net={game:'maze',solo:true,host:true,code:'SOLO',id,ids:[id],no:0,score:[0],done:{},playing:true,
+  players:[{id,name:String(data.name||'Player').slice(0,24),avatar:data.avatar||'',uid:me}],ch:{send(){}}};
+ mazePlay();
+ // solo: "Main lagi" langsung mulai
+};
+const voteOther=voteAgain;
+voteAgain=function(){if(net?.solo){net.playing=true;mazePlay();return}voteOther()};
+
+window.mazeMenu=function(){
+ loadVerified();
+ openPanel(GAMES.maze,L('Sampai 4 pemain. Siapa paling cepat keluar dari labirin?','Up to 4 players. Who escapes the maze first?'),
+  act(L('Buat ruang','Create room'),"netJoin('maze',true)")+'<input id="netCode" inputmode="numeric" maxlength="6" placeholder="'+L('Kode ruang','Room code')+'">'+act(L('Gabung','Join'),"netJoin('maze',false)")+act(L('Latihan sendiri','Solo practice'),'mazeSolo()'));
+};
+
+$('hub').insertAdjacentHTML('beforeend','<button class="mz-card" onclick="mazeMenu()"><span class="gc-tag">'+L('1–4 · LABIRIN','1–4 · MAZE')+'</span><strong>'+GAMES.maze+'</strong><i>🌀</i><small>1–4P</small></button>');
+const sub=document.querySelector('#hub .gc-head small');if(sub)sub.textContent=L('Tujuh game, bisa beda HP','Seven games, play online');
+})();
+</script>
+<style>
+#hub .gc-rec{grid-column:1/-1;font:800 17px Outfit,sans-serif;margin-top:4px}
+#hub .gc-rec small{display:block;font:400 11px sans-serif;color:var(--muted)}
+#hub button[data-game]{position:relative;grid-column:auto}
+#hub button.gc-top{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;grid-auto-rows:min-content;align-content:center;column-gap:16px;min-height:120px;padding:16px;box-shadow:0 0 0 2px #fbbf24,0 10px 26px #0006}
+#hub button.gc-top>*{grid-column:2}
+#hub button.gc-top>i{grid-column:1;grid-row:1/span 4;align-self:center;position:static;font-size:54px}
+#hub button.gc-top>strong{font-size:20px;margin:2px 0}
+#hub button.gc-top>small{position:static;justify-self:start;max-width:none;margin-top:8px}
+#hub .gc-plays{display:block;margin-top:4px;font-size:11px;font-weight:700;color:#fff}
+</style>
+<script>
+/* Peringkat game paling sering dimainkan (dihitung di HP ini) */
+(function(){
+const KEY='nx_game_plays',hub=$('hub'),last={};
+let plays={};try{plays=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const ids=['ttt','flappy','math','reflex','memo','snake','maze'];
+const cards=[...hub.querySelectorAll(':scope>button')];
+cards.forEach((b,i)=>b.dataset.game=ids[i]);
+const total=id=>Number(plays[id])||0;
+function render(){
+ // terbanyak di depan; kalau seri, labirin (game terbaru) didahulukan
+ const list=[...cards].sort((a,b)=>total(b.dataset.game)-total(a.dataset.game)||(b.dataset.game==='maze')-(a.dataset.game==='maze'));
+ let head=hub.querySelector('.gc-rec');
+ if(!head){head=document.createElement('div');head.className='gc-rec'}
+ hub.appendChild(head);
+ list.forEach((b,n)=>{
+  const count=total(b.dataset.game);
+  b.querySelector('.gc-plays')?.remove();
+  b.classList.toggle('gc-top',n===0);
+  const medal=count&&n<3?['🥇','🥈','🥉'][n]+' ':'';
+  b.querySelector('strong').insertAdjacentHTML('afterend','<span class="gc-plays">'+medal+(count?count+L('× dimainkan','× played'):L('Belum dimainkan','Not played yet'))+'</span>');
+  hub.appendChild(b);
+ });
+ head.innerHTML='⭐ Recommend Games<small>'+(total(list[0].dataset.game)?L('Juara 1 paling sering dimainkan','Your most played'):L('Coba game terbaru','Try the newest game'))+'</small>';
+}
+function count(id){
+ const now=Date.now();if(now-(last[id]||0)<2000)return;last[id]=now;
+ plays[id]=total(id)+1;try{localStorage.setItem(KEY,JSON.stringify(plays))}catch(e){}
+ render();
+}
+const wrap=(name,id)=>{const old=window[name];window[name]=function(...a){count(id);return old.apply(this,a)}};
+['flappy','math','reflex','memo','snake'].forEach(n=>wrap(n,n));
+wrap('mazeSolo','maze');
+const playOld=play;play=function(){count(net.game);playOld()};
+const placeOld=place;place=function(i){if(board.every(c=>!c))count('ttt');return placeOld(i)};
+const againOld=voteAgain;voteAgain=function(){if(net?.solo)count('maze');againOld()};
+render();
+})();
+</script>
 </body>
 </html>
