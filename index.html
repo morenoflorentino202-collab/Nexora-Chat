@@ -3173,7 +3173,7 @@ document.querySelector('.pv-photo label').insertAdjacentHTML('afterbegin',IC.cam
 const baseAdmin=openAdmin;
 openAdmin=async function(){
  baseAdmin();const body=$('adminView')?.querySelector('.adm-body');if(!body)return;
- if(data.role==='owner')body.insertAdjacentHTML('beforeend',admRow('📢',L('Pengumuman','Announcement'),L('Tampil ke semua pengguna','Shown to everyone'),'announcePage()')+admRow('👥',L('Pengguna','Users'),L('Cari dan tangguhkan akun','Find and suspend accounts'),"usersPage('')"));
+ if(data.role==='owner')body.insertAdjacentHTML('beforeend',admRow('📢',L('Pengumuman','Announcement'),L('Tampil ke semua pengguna','Shown to everyone'),'announcePage()')+admRow('👥','Control Panel',L('Semua akun dan Nexora Key','All accounts and Nexora Keys'),"usersPage('')"));
  const o=(await sb.rpc('owner_overview')).data;
  if(o&&body.isConnected)body.insertAdjacentHTML('afterbegin','<div class="adm-stats">'+[[o.users,L('Akun','Accounts')],[o.active,L('Aktif','Active')],[o.premium,'Premium'],[o.channels,L('Saluran','Channels')],[o.suspended,L('Ditangguhkan','Suspended')]].map(x=>'<div><b>'+Number(x[0])+'</b><small>'+x[1]+'</small></div>').join('')+'</div>');
 };
@@ -5399,6 +5399,58 @@ saveMedia=async function(path){
   else await share.downloadFile({url:d.signedUrl,open:false});
  }catch(e){toast('Gagal mengunduh: '+(e?.message||e))}
 };
+</script>
+<style>
+#ptOnline{text-align:center;font-size:12px;padding:8px;opacity:.85}
+.radar{position:relative;width:min(270px,75vw);aspect-ratio:1;margin:auto}
+.radar i{position:absolute;border-radius:50%;border:1px solid #38bdf844;inset:4%}
+.radar i+i{inset:24%;border-color:#38bdf888}
+.radar .sweep{border:0;inset:4%;background:conic-gradient(transparent 65%,#22d3ee66);animation:rdSpin 2s linear infinite}
+.radar .core{position:absolute;inset:34%;border-radius:26px;display:grid;place-items:center;font-size:34px;color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899,#38bdf8);box-shadow:0 0 30px #a855f788}
+.radar b{position:absolute;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;animation:rdPop 2.4s ease-in-out infinite}
+@keyframes rdSpin{to{transform:rotate(360deg)}}
+@keyframes rdPop{50%{transform:scale(1.18);opacity:.6}}
+</style>
+<script>
+/* SEARCH PARTNER: radar dan jumlah pengguna */
+ptStart=function(){
+ ptSearching=true;ptRoom='';ptSig='';
+ $('ptList').innerHTML='<div class="pt-hero"><div class="radar"><i></i><i></i><i class="sweep"></i><div class="core">✦</div>'+
+  [['4%','8%','#ec4899',0],['20%','82%','#0ea5e9',.8],['80%','14%','#10b981',1.6]].map(x=>'<b style="top:'+x[0]+';left:'+x[1]+';background:'+x[2]+';animation-delay:'+x[3]+'s">?</b>').join('')+
+  '</div><h3>'+L('Mencari partner...','Looking for a partner...')+'</h3></div>';
+ $('ptBar').innerHTML=ptBtn(L('Batalkan','Cancel'),"ptAct('leave')",'primary');ptTick();
+};
+let ptCountTimer;
+async function ptCount(){
+ clearTimeout(ptCountTimer);
+ const el=$('ptOnline');if(!el)return;
+ try{const {data:n,error}=await sb.rpc('partner_online');el.textContent=error?'':'🟢 '+n+' '+L('pengguna di Search Partner','users in Search Partner')}catch(e){}
+ ptCountTimer=setTimeout(ptCount,5000);
+}
+const basePartner=openPartner;
+openPartner=function(){basePartner();$('ptList').insertAdjacentHTML('beforebegin','<div id="ptOnline"></div>');ptCount()};
+/* CONTROL PANEL (owner) */
+let cpList=[];
+usersPage=async function(){
+ const {data:r,error}=await sb.rpc('owner_accounts');
+ if(error){toast('Gagal: '+error.message);return}
+ cpList=r||[];
+ adminPage('Control Panel','<p>Total akun: <b>'+cpList.length+'</b>. Jangan bagikan daftar ini.</p><input class="compose-input adm-input" placeholder="Cari username, nama, atau key" oninput="cpShow(this.value)"><div id="cpRows"></div>',true);
+ cpShow('');
+};
+function cpShow(q){
+ q=q.trim().toLowerCase();
+ $('cpRows').innerHTML=cpList.map((u,i)=>[u,i]).filter(([u])=>[u.usn,u.display_name,u.nexora_key].join(' ').toLowerCase().includes(q)).map(([u,i])=>
+  '<div class="adm-user"><div><strong>@'+escapeHtml(u.usn||'')+'</strong><small>'+escapeHtml(u.display_name||'')+' · '+escapeHtml(u.role||'user')+(u.premium?' · Premium':'')+(u.suspended?' · Ditangguhkan':'')+'</small><small style="user-select:text">🔑 '+escapeHtml(u.nexora_key||'-')+'</small></div><button class="action-btn" onclick="cpCopy('+i+')">Salin</button>'+
+  (u.role==='owner'?'':'<button class="action-btn" onclick="cpSuspend('+i+')">'+(u.suspended?'Pulihkan':'Tangguhkan')+'</button>')+'</div>').join('')||'<p>Tidak ada akun.</p>';
+}
+async function cpCopy(i){try{await navigator.clipboard.writeText(cpList[i].nexora_key);toast('Key disalin')}catch(e){toast('Tekan lama key untuk menyalin')}}
+async function cpSuspend(i){
+ const u=cpList[i];if(!confirm((u.suspended?'Pulihkan':'Tangguhkan')+' akun @'+u.usn+'?'))return;
+ const {error}=await sb.rpc('owner_suspend',{p_id:u.id,p_on:!u.suspended});
+ if(error){toast('Gagal: '+error.message);return}
+ usersPage();
+}
 </script>
 </body>
 </html>
