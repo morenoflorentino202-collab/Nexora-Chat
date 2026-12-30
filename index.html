@@ -2234,7 +2234,10 @@ function dmTyping(){const t=!!$('dmText').value.trim();$('dmGo').hidden=!t;$('dm
 async function checkSeen(){
  if(!peer||document.hidden)return;
  const id=peer.id,{data:t}=await sb.rpc('seen',{p_peer:id});
- if(peer?.id===id&&t)$('dmSeen').textContent=Date.now()-new Date(t)<35000?'online':'terakhir dilihat '+hm(t);
+ if(peer?.id!==id)return;
+ const text=t?nxSeenText(t):'',on=text==='online';
+ if($('dmSeen')){$('dmSeen').textContent=text;$('dmSeen').classList.toggle('nx-on',on)}
+ if($('ciSeen')){$('ciSeen').textContent=text;$('ciSeen').classList.toggle('nx-on',on)}
 }
 setInterval(checkSeen,15000);
 function closeDm(){if(recorder){recorder.cancel=true;recorder.stop()}$('dm')?.remove();peer=null;reply=null}
@@ -2453,11 +2456,11 @@ async function loadGroup(){
  const paths=r.map(m=>m.image_path).filter(x=>x&&!(urlCache[x]?.until>Date.now()));
  if(paths.length)(await sb.storage.from('chat').createSignedUrls(paths,3600)).data?.forEach(x=>{if(x.signedUrl)urlCache[x.path]={url:x.signedUrl,until:Date.now()+3000000}});
  if(group?.id!==id)return;
- groupSig=sig;
- const box=$('dmList'),bottom=!box.children.length||box.scrollHeight-box.scrollTop-box.clientHeight<90,list=r.filter(m=>new Date(m.created_at)>(prefs.cleared?.[id]||0)).reverse();
+ groupSig=sig;groupRows=r;groupPeople=people;
+ const box=$('dmList'),bottom=!box.children.length||box.scrollHeight-box.scrollTop-box.clientHeight<90,list=r.filter(m=>new Date(m.created_at)>(prefs.cleared?.[id]||0)&&(!grFind||String(m.body||'').toLowerCase().includes(grFind))).reverse();
  box.innerHTML=list.map((m,i)=>{
   const mine=m.sender===me,who=people.find(x=>x.id===m.sender);
-  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'">'+(mine?'':pic(who||{usn:'?'}))+'<div class="bubble">'+(mine?'':'<b class="gr-who">'+escapeHtml(who?who.display_name||who.usn:'Mantan anggota')+'</b>')+(urlCache[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urlCache[m.image_path].url)+'" alt="Foto">':'')+escapeHtml(m.body)+'<div class="msg-time">'+hm(m.created_at)+'</div></div></div>';
+  return dayChip(list,i)+'<div class="message '+(mine?'mine':'')+'">'+(mine?'':pic(who||{usn:'?'}))+'<div class="bubble" onclick="groupMsg(\''+m.id+'\')">'+(mine?'':'<b class="gr-who" style="color:hsl('+([...String(m.sender)].reduce((n,c)=>n+c.charCodeAt(0),0)*47%360)+',80%,70%)">'+escapeHtml(who?who.display_name||who.usn:'Mantan anggota')+'</b>')+(urlCache[m.image_path]?'<img class="dm-img" src="'+escapeHtml(urlCache[m.image_path].url)+'" alt="Foto">':'')+(/^┃ .*\n/.test(m.body||'')?'<span class="gr-quote">'+escapeHtml(m.body.slice(2,m.body.indexOf('\n')))+'</span>':'')+escapeHtml(grText(m))+'<div class="msg-time">'+hm(m.created_at)+'</div></div></div>';
  }).join('')||'<p class="st-none" style="margin:auto">Belum ada pesan</p>';
  if(bottom)box.scrollTop=box.scrollHeight;
 }
@@ -2563,7 +2566,7 @@ postStory=async function(){
 document.querySelectorAll('button[data-page="stories"]').forEach(b=>b.addEventListener('click',refreshStories));
 setInterval(()=>{if(!document.hidden&&['stories','contacts'].includes(current))refreshStories()},15000);
 const gPic=g=>'<span class="chat-avatar dm-pic">'+(g.photo_url?'<img src="'+escapeHtml(g.photo_url)+'" alt="">':escapeHtml(g.name.charAt(0).toUpperCase()))+'</span>';
-let gd=null;
+let gd=null,groupRows=[],groupPeople=[];
 groupInfo=async function(){
  if(!group)return;
  const id=group.id;
@@ -2964,8 +2967,10 @@ document.addEventListener('visibilitychange',loadStats);
 document.querySelectorAll('button[data-page="settings"]').forEach(b=>b.addEventListener('click',loadStats));
 const DICT=[["Masuk ke Nexora dan lanjutkan percakapanmu.","Sign in to Nexora and continue your chats."],["Buat akun Nexora dan mulai terhubung.","Create a Nexora account and start connecting."],["Buat Saluran","Create Channel"],["Nexora Key (ketuk untuk salin)","Nexora Key (tap to copy)"],["Ketuk untuk tambah atau ubah","Tap to add or edit"],["Mengunggah foto...","Uploading photo..."],["Foto profil diperbarui","Profile photo updated"],["Isi username atau link lengkap. Kosongkan untuk menghapus.","Enter a username or full link. Leave empty to remove."],["Simpan","Save"],["Nama tidak boleh kosong","Name cannot be empty"],["Browser ini tidak mendukung notifikasi. Coba buka di Chrome.","This browser has no notification support. Try Chrome."],["Pengaturan ini berlaku di perangkat ini.","These settings apply to this device."],["Hapus chat dan story di perangkat ini","Delete chats and stories on this device"],["Ganti password akunmu.","Change your account password."],["Ganti Password","Change Password"],["Konfirmasi password tidak cocok","Passwords do not match"],["Konfirmasi password tidak cocok.","Passwords do not match."],["Data di perangkat ini","Data used on this device"],["Nama, foto, bio, Nexora Key, link","Name, photo, bio, Nexora Key, links"],["Sembunyikan key, hapus data lokal","Hide key, delete local data"],["Password dan perangkat","Password and devices"],["Keluar dari akun ini","Sign out of this account"],["Tambah Kontak","Add Contact"],["Kontak","Contacts"],["Akun","Account"],["Keluar","Logout"],["Pemberitahuan pesan dan panggilan","Messages and call alerts"],["Pesan","Messages"],["Belum dibaca","Unread"],["Grup","Groups"],["Kontak Saya","My Contacts"],["Mencari akun...","Searching..."],["Akun tidak ditemukan","Account not found"],["Kontak sudah ada","Contact already added"],["Kontak ditambahkan","Contact added"],["Ganti wallpaper chat","Change chat wallpaper"],["Ubah ukuran teks","Change text size"],["Unduh cadangan chat","Download chat backup"],["Hapus chat dan story","Delete chats and stories"],["Foto","Photo"],["GANTI FOTO","CHANGE PHOTO"],["Akun berhasil dibuat! Simpan Nexora Key ini. Kamu dapat menggunakannya untuk login.","Account created! Save this Nexora Key, you need it to log in."],["Apakah kamu yakin ingin logout?","Are you sure you want to log out?"],["Saluran tidak ditemukan","Channel not found"],["Belum ada saluran","No channels yet"],["Nama minimal 3 karakter","Name needs at least 3 characters"],["Saluran dibuat","Channel created"],["Hapus","Delete"],["Hapus postingan ini?","Delete this post?"],["Hapus saluran beserta semua postingannya?","Delete this channel and all its posts?"],["Saluran dihapus","Channel deleted"],["Cari pengguna","Find user"],["Cari saluran","Find channel"],["Cari nama atau link saluran...","Search channel name or link..."],["Pesan dihapus","Message deleted"],["Pesan suara","Voice message"],["Belum ada chat. Tambah teman di Contacts.","No chats yet. Add friends in Contacts."],["Pesan baru","New message"],["Hari ini","Today"],["Hapus untuk semua?","Delete for everyone?"],["Info Saluran","Channel Info"],["Belum ada deskripsi","No description"],["Ganti foto saluran","Change channel photo"],["Ubah nama dan deskripsi","Edit name and description"],["Ikuti saluran","Follow channel"],["Cari di saluran","Search in channel"],["Hapus saluran","Delete channel"],["Ubah Saluran","Edit Channel"],["terakhir dilihat","last seen"],["Kirim pesan pertamamu","Send your first message"],["Kamu","You"],["Balas","Reply"],["Teruskan","Forward"],["Lepas pin","Unpin"],["Salin","Copy"],["Hapus untuk semua","Delete for everyone"],["Edit pesan:","Edit message:"],["Teruskan ke","Forward to"],["Pesan diteruskan","Message forwarded"],["Merekam... tekan ⏹ untuk mengirim","Recording... tap ⏹ to send"],["Mikrofon tidak bisa dipakai","Microphone unavailable"],["Cari pesan:","Search messages:"],["Tidak ditemukan","Not found"],["Ketik pesan","Type a message"],["Tulis info","Write an update"],["Tambahkan tulisan...","Add a caption..."],["Grup baru","New group"],["Lihat kontak","View contact"],["Cari","Search"],["Senyapkan notifikasi","Mute notifications"],["Bunyikan notifikasi","Unmute notifications"],["Bunyikan / senyapkan","Mute / unmute"],["Lepas pin chat","Unpin chat"],["Keluarkan dari arsip","Unarchive"],["Arsipkan","Archive"],["Diarsipkan","Archived"],["Blokir","Block"],["Tema obrolan","Chat theme"],["Belum ada foto","No photos yet"],["Suara","Voice"],["Buat grup","Create group"],["Nama grup","Group name"],["ketuk untuk info grup","tap for group info"],["Mantan anggota","Former member"],["Belum ada pesan","No messages yet"],["Keluar dari grup","Leave group"],["Keluar dari grup ini?","Leave this group?"],["Tambah","Add"],["Story saya","My story"],["Belum ada story","No stories yet"],["Hapus story ini?","Delete this story?"],["Belum ada deskripsi grup","No group description"],["Ganti foto grup","Change group photo"],["Tambah anggota","Add member"],["Ubah grup","Edit group"],["Keluarkan","Remove"],["sudah dibuka","already opened"],["Foto sekali lihat","View-once photo"],["Video sekali lihat","View-once video"],["Hanya bisa dibuka 1x. Buka sekarang?","You can open this once. Open now?"],["Sudah dibuka","Already opened"],["Saluran ini publik: semua pengguna Nexora bisa melihatnya.","This channel is public: every Nexora user can see it."],["Ubah","Edit"],["Ikuti","Follow"],["Diikuti","Following"],["Bagikan","Share"],["Tautan saluran","Channel link"],["Pemilik","Owner"],["Hanya pengikut di kontakmu yang tampil.","Only followers in your contacts are shown."],["Laporkan saluran","Report channel"],["Laporan terkirim","Report sent"],["Anggota","Members"],["Pengaturan","Settings"],["Tambah ke favorit","Add to favorites"],["Hapus dari favorit","Remove from favorites"],["Ekspor obrolan","Export chat"],["Bersihkan obrolan (di HP ini)","Clear chat (this device)"],["Daftar blokir","Blocked list"],["Buat kode pemulihan","Create recovery code"],["Kode pemulihan","Recovery code"],["Lupa password atau Nexora Key?","Forgot password or Nexora Key?"],["Pulihkan akun","Recover account"],["Pulihkan","Recover"],["Laporan","Reports"],["Video tidak bisa diputar","Cannot play video"],["Unduh","Download"],["Putar berulang","Loop"],["Mundur 10 detik","Back 10 seconds"],["Maju 10 detik","Forward 10 seconds"],["Putar foto","Rotate photo"],["Kecepatan video","Playback speed"],["Pas / penuhi layar","Fit / fill screen"],["Akun terdaftar","Registered accounts"],["Aktif sekarang","Active now"],["Segera hadir","Coming soon"],["Muat ulang sekarang","Reload now"],["Versi baru Nexora tersedia. Tutup aplikasi lalu buka lagi.","A new Nexora version is available. Close the app and reopen it."],["Cerita","Stories"],["Panggilan","Call"],["Setelan","Setting"],["Preferensi","Preferences"],["Tentang","About"],["Sesi","Session"],["Profil","Profile"],["Privasi","Privacy"],["Keamanan","Security"],["Notifikasi","Notifications"],["Tampilan","Appearance"],["Langganan","Subscription"],["Penyimpanan","Storage"],["Bantuan","Help"],["Undang teman","Invite a friend"],["Bagikan link Nexora","Share the Nexora link"],["Cara memakai Nexora","How to use Nexora"],["Wallpaper, ukuran teks, cadangan","Wallpaper, font size, backup"],["Bahasa aplikasi","App language"],["Semua","All"],["Percakapanmu","Your conversations"],["Cari kontak...","Find a contact..."],["Cari...","Search..."],["Semua orangmu di satu tempat.","Your people, all in one place."],["Bagikan momenmu.","Share your moments with everyone."],["Saluran","Channels"],["Cerita Terbaru","Recent Stories"],["Hanya kalian berdua yang punya akses lewat aplikasi. Belum terenkripsi end-to-end.","Only you two have access through the app. Not end-to-end encrypted yet."],["Izin aktif. Notifikasi pesan menyusul setelah chat online.","Permission granted."],["Nexora Key di layar","Nexora Key on screen"],["Sembunyikan Nexora Key di layar","Hide Nexora Key on screen"],["Tampilkan Nexora Key di layar","Show Nexora Key on screen"],["Hapus semua chat, grup, dan story di perangkat ini?","Delete all chats, groups and stories on this device?"],["Nexora, Connect Beyond Limits. Versi 2.0 (preview). Chat, grup, story, dan panggilan belum terhubung antar pengguna.","Nexora, Connect Beyond Limits. Version 2.0 (preview)."],["Kelola akun, privasi, notifikasi, dan preferensi.","Manage your account, privacy, notifications and preferences."],["Supabase library gagal dimuat. Periksa koneksi internet.","Could not load. Check your internet connection."],["Username harus 3–24 karakter dan hanya boleh memakai huruf, angka, atau underscore.","Username must be 3–24 letters, numbers or underscores."],["Lengkapi semua data login.","Fill in all login fields."],["Password minimal 8 karakter.","Password needs at least 8 characters."],["Data login salah","Wrong login details"],["Username sudah digunakan","Username already taken"],["Tunggu 10 menit sebelum mencoba lagi","Wait 10 minutes before trying again"],["Saluran Nexora","Nexora channel"],["Maksimal 5 saluran per akun.","Up to 5 channels per account."],["Beri atau cabut langganan permanen","Give or remove permanent subscription"],["Beri atau cabut centang biru","Give or remove the blue badge"],["Angkat atau cabut admin","Add or remove admins"],["Kelola Saluran","Manage Channels"],["Cari dan hapus saluran","Find and delete channels"],["Link saluran disalin","Channel link copied"],["Belum ada postingan","No posts yet"],["Tambah kontak dulu di Contacts","Add a contact first in Contacts"],["Pilih anggota dari kontakmu.","Pick members from your contacts."],["Isi nama dan pilih anggota","Enter a name and pick members"],["Anggota diperbarui","Members updated"],["Keluarkan anggota ini?","Remove this member?"],["Pilih foto atau video","Choose a photo or video"],["Laporkan saluran ini?","Report this channel?"],["Sudah pernah dilaporkan","Already reported"],["Sembunyikan semua pesan lama di HP ini?","Hide all old messages on this phone?"],["Blokir pengguna ini? Ia tidak bisa mengirim pesan atau melihat story-mu.","Block this user? They cannot message you or see your stories."],["Ketuk nama untuk membuka blokir.","Tap a name to unblock."],["Belum ada yang diblokir.","Nobody is blocked."],["Blokir dibuka","Unblocked"],["Buat kode baru? Kode lama tidak berlaku lagi.","Create a new code? The old one stops working."],["Simpan di tempat aman. Kode hanya tampil sekali. Siapa pun yang memilikinya bisa mengambil akunmu.","Keep it safe. It is shown once. Anyone who has it can take your account."],["Masukkan kode pemulihan dan password baru.","Enter your recovery code and a new password."],["Berhasil. Username dan Nexora Key sudah terisi, masukkan password barumu lalu Login. Buat kode pemulihan baru setelah masuk.","Done. Enter your new password and log in, then create a new recovery code."],["Saluran yang dilaporkan","Reported channels"],["Tidak ada laporan","No reports"],["Lihat saluran","View channel"],["Abaikan laporan","Dismiss report"],["Format video ini tidak didukung","This video format is not supported"],["Mengunduh...","Downloading..."],["Cek folder Download","Check your Download folder"],["Mengirim…","Sending…"],["Mengirim video…","Sending video…"],["Video maksimal 50 MB","Videos up to 50 MB"],["Story diunggah","Story posted"],["Story dihapus","Story deleted"]],TR=new Map();
 DICT.push(...[["Cari Partner", "Search Partner"], ["Partner acak", "Random partner"], ["Belum ada partner", "No partner yet"], ["➕ Tambah kontak", "➕ Add contact"], ["⏹ Akhiri chat", "⏹ End chat"], ["🚩 Blokir & laporkan", "🚩 Block & report"], ["🔎 Cari Partner", "🔎 Search Partner"], ["🔎 Cari Partner (Online)", "🔎 Search Partner (Online)"], ["Grup yang sama", "Groups in common"], ["Tambah ke grup", "Add to group"], ["➕ Tambah ke grup", "➕ Add to group"], ["Grup yang kamu kelola", "Groups you manage"], ["📋 Tambah ke daftar", "📋 Add to list"], ["⊖ Bersihkan obrolan", "⊖ Clear chat"], ["🔒 Privasi story", "🔒 Story privacy"], ["Privasi story", "Story privacy"], ["Belum ada kontak", "No contacts yet"], ["Pindai QR teman", "Scan a friend's QR"], ["Dari galeri", "From gallery"], ["QR kamu. Minta teman memindainya.", "Your QR. Ask a friend to scan it."], ["Panggilan suara", "Voice call"], ["Panggilan video", "Video call"], ["Story teman", "Friend's story"], ["Story kamu", "Your story"], ["📷 Ketuk untuk lihat", "📷 Tap to view"], ["Bagikan layar", "Share screen"], ["Kirim pesan", "Send message"], ["Peredam kebisingan", "Noise reduction"], ["Aktivitas 7 hari", "7-day activity"], ["Moderasi Story", "Story moderation"], ["Kelola Grup", "Manage groups"], ["Mode Pemeliharaan", "Maintenance mode"], ["Nyalakan", "Turn on"], ["Matikan", "Turn off"], ["Hapus", "Delete"]]);
+DICT.push(...[["Lihat paket VIP", "See VIP plans"], ["Logout dari semua perangkat", "Log out of all devices"], ["Ketuk untuk lihat", "Tap to view"], ["Simpan ke galeri", "Save to gallery"], ["Lihat status sambungan", "View connection status"], ["Daftar bercentang", "Verified list"], ["Buat dan tambahkan", "Create and add"], ["Belum ada laporan", "No reports yet"], ["Belum ada grup", "No groups yet"], ["Iklan asli belum dipasang.", "No real ad installed yet."], ["Custom notification: nada, judul, dan isi", "Custom notification: tone, title and text"], ["Custom ringtone untuk panggilan masuk", "Custom ringtone for incoming calls"], ["Nada yang dipakai", "Current tone"], ["Notifikasi dan ringtone", "Notifications and ringtone"], ["Total akun:", "Total accounts:"], ["Tidak ada akun.", "No accounts."], ["Hapus semua", "Clear all"], ["Password berhasil diganti", "Password changed"], ["Logout dari semua perangkat?", "Log out of all devices?"], ["Permintaan gagal.", "Request failed."], ["Request gagal. Periksa konfigurasi server.", "Request failed. Check the server settings."], ["User tidak ditemukan.", "User not found."], ["Sesi tidak dapat dipulihkan:", "Could not restore the session:"], ["Simpan perubahan untuk", "Save changes for"], ["Salin link ini:", "Copy this link:"], ["Mengirim foto...", "Sending photo..."], ["Bagikan tautan saluran", "Share channel link"], ["Cari kata di saluran:", "Search this channel:"], ["Foto tidak bisa dibuka", "The photo can’t be opened"], ["Story disimpan di perangkat ini", "Story saved on this device"], ["Story sudah tidak ada (hilang setelah 24 jam atau dihapus)", "This story is gone (expired after 24 hours or deleted)"], ["Masuk", "Incoming"], ["Kontak gagal disimpan:", "Could not save contact:"], ["Info grup belum bisa dimuat", "Group info can’t be loaded yet"], ["Pilih dari kontakmu.", "Choose from your contacts."], ["Gagal menyimpan:", "Could not save:"], ["sedang mengetik", "is typing"], ["Ke pesan terbaru", "Jump to latest"], ["Pesan diberi bintang", "Message starred"], ["Pesan berbintang", "Starred messages"], ["Belum ada pesan berbintang", "No starred messages yet"], ["Kirim lokasi", "Send location"], ["Kirim kontak", "Send contact"], ["Jadwalkan pesan", "Schedule message"], ["Wallpaper chat ini", "Wallpaper for this chat"], ["Lokasi tidak tersedia", "Location unavailable"], ["Kirim lokasimu ke chat ini?", "Send your location to this chat?"], ["Izin lokasi ditolak atau lokasi tidak ditemukan", "Location permission denied or location not found"], ["Lagi di jalan", "On my way"], ["Ketuk untuk memakai", "Tap to use"], ["Isi pesan dan pilih waktu yang akan datang", "Write a message and pick a future time"], ["Perangkat tidak mendukung", "Device not supported"], ["Partner berikutnya", "Next partner"], ["Blokir & laporkan", "Block & report"], ["Bersihkan obrolan", "Clear chat"], ["Kirim pesan dulu ke kontak ini", "Send this contact a message first"], ["Nama grup:", "Group name:"], ["Tidak ada grup yang bisa dipilih", "No groups to choose"], ["Ditambahkan ke grup", "Added to group"], ["Tambah ke daftar", "Add to list"], ["Ketuk untuk menambah atau mengeluarkan", "Tap to add or remove"], ["Laporan Akun", "Account reports"], ["Akun yang dilaporkan", "Reported accounts"], ["Voice note tidak bisa diputar", "The voice note can’t be played"], ["Berhenti bagikan layar", "Stop sharing screen"], ["Browser HP ini belum mendukung bagikan layar", "This phone’s browser can’t share the screen"], ["Bagikan layar dibatalkan", "Screen sharing cancelled"], ["Peredam kebisingan tidak bisa diubah", "Noise suppression can’t be changed"], ["Suara dan video panggilan dienkripsi", "Call audio and video are encrypted"], ["Kamera tidak bisa dibalik", "The camera can’t be flipped"], ["Tidak bisa tersambung (mungkin butuh server TURN)", "Can’t connect (a TURN server may be needed)"], ["Panggilan video masuk", "Incoming video call"], ["Panggilan suara masuk", "Incoming voice call"], ["Sedang dalam panggilan lain", "Already in another call"], ["Tidak dijawab", "No answer"], ["Tidak bisa tersambung", "Can’t connect"], ["Ini bukan QR Nexora", "This isn’t a Nexora QR"], ["Itu QR kamu sendiri", "That’s your own QR"], ["Kamera tidak bisa dipakai, coba \"Dari galeri\"", "Camera unavailable, try the gallery"], ["QR tidak terbaca di gambar ini", "No QR found in this image"], ["Gambar tidak bisa dibaca", "The image can’t be read"], ["QR gagal dimuat, cek internet", "QR failed to load, check your internet"], ["Ketuk kontak yang tidak boleh melihat story kamu.", "Tap contacts who can’t see your story."], ["Bisa lihat", "Can view"], ["Kelola grup", "Manage group"], ["Hapus grup beserta semua pesannya? Tidak bisa dibatalkan.", "Delete the group and all its messages? This can’t be undone."], ["Nexora sedang diperbaiki.", "Nexora is under maintenance."], ["Lihat dan hapus story", "View and delete stories"], ["Hapus grup bermasalah", "Delete problem groups"], ["Penyimpanan penuh, pakai file yang lebih kecil", "Storage full, use a smaller file"], ["Semua VIP aktif.", "All VIP plans active."], ["Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.", "Watch an ad for 24-hour access, or ask the owner for permanent access."], ["Ganti lagu", "Change song"], ["Pilih lagu", "Choose song"], ["Notifikasi pesan", "Message notifications"], ["Bunyi dan tulisan saat ada pesan baru.", "Sound and text for new messages."], ["Panggilan masuk", "Incoming calls"], ["Lagu yang berbunyi saat ada yang menelepon.", "Song that plays when someone calls."], ["Lagu asli tidak ada, pilih lagi", "Original song missing, choose again"], ["Gagal membuka lagu", "Could not open the song"], ["Lagu ini tidak bisa dibaca.", "This song can’t be read."], ["Lagu tidak bisa diputar.", "The song can’t be played."], ["Super VIP permanen (dari owner)", "Permanent Super VIP (from owner)"], ["Belum aktif", "Not active"], ["Pengaturan paket VIP.", "VIP plan settings."], ["Tekan lama key untuk menyalin", "Long-press the key to copy"], ["Buat username", "Create username"], ["Nama saluran", "Channel name"], ["Nama saluran atau link saluran", "Channel name or link"], ["Tambah balasan baru", "Add a new reply"], ["Nama daftar baru", "New list name"], ["Pesan untuk pengguna", "Message to users"], ["Cari username, nama, atau key", "Search username, name or key"]]);
 for(const [id,en] of DICT)prefs.lang==='id'?TR.set(en,id):TR.set(id,en);
 const PRE=prefs.lang==='id'?[]:[['Gagal mengunduh:','Download failed:'],['Gagal mengirim:','Send failed:'],['Gagal memuat:','Failed to load:'],['Gagal:','Failed:'],['terakhir dilihat','last seen']];
+if(prefs.lang!=='id')PRE.push(['Buat grup dengan ','New group with '],['Blokir ','Block '],['Laporkan ','Report '],['Sesi tidak dapat dipulihkan:','Could not restore the session:'],['Simpan perubahan untuk','Save changes for']);
 function tr(raw){
  const text=raw.trim();if(!text)return raw;
  const m=text.match(/^([^\p{L}\p{N}]*)(.*)$/su),head=m[1],body=m[2];
@@ -4195,11 +4200,11 @@ const infoBefore=contactInfo;
 contactInfo=async function(){
  infoBefore();
  const v=$('contactInfo'),id=peer.id,name=escapeHtml(peerName());
- v.insertAdjacentHTML('beforeend','<div class="ci-block"><small id="ciCount">Grup yang sama</small>'+ciRow('👥 Buat grup dengan '+name,'groupWithPeer()')+ciRow('➕ Tambah ke grup','addPeerPage()','','Grup yang kamu kelola')+'<div id="ciGroups"></div>'+ciRow('📋 Tambah ke daftar','listPage()')+ciRow('⊖ Bersihkan obrolan','clearDm()','ci-danger')+ciRow('🚫 Blokir '+name,'blockPeer()','ci-danger')+ciRow('👎 Laporkan '+name,'reportPeer()','ci-danger')+'</div>');
+ v.insertAdjacentHTML('beforeend','<div class="ci-block"><small id="ciCount">'+L('Grup yang sama','Groups in common')+'</small>'+ciRow('👥 Buat grup dengan '+name,'groupWithPeer()')+ciRow('➕ Tambah ke grup','addPeerPage()','','Grup yang kamu kelola')+'<div id="ciGroups"></div>'+ciRow('📋 Tambah ke daftar','listPage()')+ciRow('⊖ Bersihkan obrolan','clearDm()','ci-danger')+ciRow('🚫 Blokir '+name,'blockPeer()','ci-danger')+ciRow('👎 Laporkan '+name,'reportPeer()','ci-danger')+'</div>');
  const found=await Promise.all(groups.map(async g=>((await sb.rpc('group_people',{p_group:g.id})).data||[]).some(x=>x.id===id)?g:null));
  if(!v.isConnected)return;
  const same=found.filter(Boolean);commonIds=same.map(g=>g.id);
- $('ciCount').textContent=same.length+' grup yang sama';
+ $('ciCount').textContent=same.length+L(' grup yang sama',' groups in common');
  $('ciGroups').innerHTML=same.map(g=>ciRow('👥 '+escapeHtml(g.name),"$('contactInfo').remove();openGroup('"+g.id+"')")).join('');
 };
 async function peerKey(){
@@ -5186,38 +5191,14 @@ const NX_AD_VIDEO='',NX_AD_SECONDS=15,NX_AD_HOURS=24;
 const NX_TIERS=[['Basic VIP','Bronze','#cd7f32'],['Pro VIP','Silver','#c0c7d1'],['Super VIP','Gold','#ffc933']];
 const nxKey=n=>n>1?'until'+n:'until';
 /* tingkat aktif: 0 = tidak ada, 3 = Super */
+var nxSrv={tier:0,until:0};
 function nxTier(){
- if(data.premium)return 3;
- if(nxVip.adKey!==data.key)return 0;
- return [3,2,1].find(n=>Date.now()<nxVip[nxKey(n)])||0;
+ if(data.premium||data.role==='owner')return 3;
+ return nxSrv?.user===me&&Date.now()<nxSrv.until?nxSrv.tier:0;
 }
 const nxHas=()=>nxTier()>0;
 const nxTime=t=>new Date(t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});
-const nxUntil=()=>nxTime(Math.max(...[1,2,3].map(n=>nxVip[nxKey(n)]||0)));
-function nxGrantAd(){
- if(nxVip.adKey!==data.key){[1,2,3].forEach(n=>delete nxVip[nxKey(n)]);nxVip.adKey=data.key}
- const n=Math.min(3,nxTier()+1);
- if(nxSave(nxKey(n),Date.now()+NX_AD_HOURS*36e5)){nxSave('adKey',data.key);nxPaint();nxStatus();openSubs();toast(NX_TIERS[n-1][0]+' aktif 24 jam')}
-}
-function nxWatchAd(){
- /* APK sendiri: iklan AdMob asli */
- if(window.NexoraAds){window.nxAdReward=nxGrantAd;window.NexoraAds.show();return}
- if($('nxAd'))return;
- const box=document.createElement('div');box.id='nxAd';
- box.style.cssText='position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center';
- box.innerHTML=(NX_AD_VIDEO?'<video src="'+NX_AD_VIDEO+'" autoplay muted loop playsinline style="max-width:100%;max-height:60vh"></video>':'<h2>Tempat iklan</h2><p>Iklan asli belum dipasang.</p>')+'<p id="nxLeft"></p><button class="vip" style="max-width:220px;color:#fff;text-align:center">Batal</button>';
- document.body.append(box);
- let left=NX_AD_SECONDS;
- const show=()=>$('nxLeft').textContent='Hadiah dalam '+left+' detik';
- const timer=setInterval(()=>{
-  if(document.hidden)return;
-  if(--left>0){show();return}
-  clearInterval(timer);box.remove();
-  nxGrantAd();
- },1000);
- box.querySelector('button').onclick=()=>{clearInterval(timer);box.remove()};
- show();
-}
+const nxUntil=()=>nxTime(nxSrv.until);
 function openSubs(){
  const t=nxTier();
  openPanel('Subscription',t<3?'Satu iklan membuka satu tingkat, aktif 24 jam.':'Semua VIP aktif.',
@@ -5225,8 +5206,7 @@ function openSubs(){
   (t<3?'<button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan '+(t+1)+'/3 untuk '+NX_TIERS[t][0]+'</button>':''));
 }
 function openBasicVip(){
- if(!nxHas()){openPanel('Basic VIP','Nonton iklan untuk akses 24 jam, atau minta owner untuk akses permanen.',
-  '<p class="vip-f">• Custom notification: nada, judul, dan isi<br>• Custom ringtone untuk panggilan masuk</p><button class="vip on" onclick="nxWatchAd()">▶ Nonton iklan</button><button class="vip" onclick="openSubs()">← Kembali</button>');return}
+ if(!nxHas()){openSubs();return}
  const card=(kind,title,desc,extra)=>'<div class="vip on"><b>'+title+'</b><small>'+desc+'</small><label class="vip-f">Nada yang dipakai<select id="nxSel_'+kind+'" onchange="nxSave(\''+kind+'\',this.value);nxStop();nxTone(\''+kind+'\')">'+
   Object.entries(NX_TONES).map(([v,n])=>'<option value="'+v+'"'+((nxVip[kind]||'default')===v?' selected':'')+'>'+(v==='file'?escapeHtml(nxVip[kind+'Name']||'Potongan lagu saya'):n)+'</option>').join('')+
   '</select></label>'+
@@ -5334,8 +5314,8 @@ async function nxSaveCut(){
 /* status langganan di Settings */
 function nxStatus(){
  const el=$('subText');if(!el)return;
- const t=nxTier(),end=t&&!data.premium?nxVip[nxKey(t)]:0;
- el.textContent=data.premium?'Super VIP permanen (dari owner)':t?NX_TIERS[t-1][0]+' sejak '+nxTime(end-NX_AD_HOURS*36e5)+', sampai '+nxTime(end):'Belum aktif';
+ const t=nxTier();
+ el.textContent=data.premium?'Super VIP permanen (dari owner)':data.role==='owner'?'Owner':t?NX_TIERS[t-1][0]+L(' sampai ',' until ')+nxUntil():L('Belum aktif','Not active');
  $('subSetRow').style.display=nxHas()?'':'none';
 }
 function openSubsSetting(){
@@ -5344,7 +5324,7 @@ function openSubsSetting(){
 nxStatus();setInterval(nxStatus,5000);
 /* NameTag: warnai nama sendiri di semua tampilan (hanya di HP ini) */
 function nxPaint(){
- const t=data.role==='owner'?4:data.premium||nxVip.adKey===data.key?nxTier():0,name=String(data.name||'').trim();
+ const t=data.role==='owner'?4:nxTier(),name=String(data.name||'').trim();
  document.querySelectorAll('.nx-me').forEach(e=>e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4'));
  nxOthers();
  if(!t||!name)return;
@@ -5372,10 +5352,9 @@ async function nxOthers(){
 /* kirim NameTag dari iklan ke server */
 let nxSent='';
 async function nxSync(){
- if(nxVip.adKey!==data.key)return;
- const t=[3,2,1].find(n=>Date.now()<nxVip[nxKey(n)]);if(!t)return;
- const mark=data.key+t+nxVip[nxKey(t)];if(mark===nxSent)return;
- try{const {error}=await sb.rpc('set_nametag',{p_tier:t,p_until:new Date(nxVip[nxKey(t)]).toISOString()});if(!error)nxSent=mark}catch(e){}
+ const t=nxSrv.user===me&&Date.now()<nxSrv.until?nxSrv.tier:0;if(!t)return;
+ const mark=data.key+t+nxSrv.until;if(mark===nxSent)return;
+ try{const {error}=await sb.rpc('set_nametag',{p_tier:t,p_until:new Date(nxSrv.until).toISOString()});if(!error)nxSent=mark}catch(e){}
 }
 setInterval(nxSync,10000);
 let nxWait;
@@ -5459,7 +5438,7 @@ async function cpSuspend(i){
 <script>
 /* STREAK CHAT HARIAN: ala TikTok: muncul setelah 3 hari, pudar, lalu bisa dipulihkan dalam 48 jam */
 let nxStreak={},nxStreakAt=0,nxStreakUser=null;
-const nxDay=v=>{const d=new Date(v);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const nxDay=v=>Math.floor((new Date(v).getTime()+7*36e5)/864e5);
 const NX_RESTORE='🔥 Streak dipulihkan';
 function nxCount(rows,uid,now){
  const map={},out={},today=nxDay(now);
@@ -5469,32 +5448,62 @@ function nxCount(rows,uid,now){
   x.who|=mine?1:2;if(m.body===NX_RESTORE)x.fix=true;
  }
  for(const id in map){
-  let n=0,last=0;
+  // old/oldLast = streak yang baru putus, masih bisa dipulihkan walau sudah chat lagi
+  let n=0,last=0,old=0,oldLast=0;
   for(const d of Object.keys(map[id]).map(Number).sort((a,b)=>a-b)){
    const x=map[id][d];
-   if(x.fix&&n>=3&&d-last>=3&&d-last<=4)last=d-1;
-   if(x.who===3&&d!==last){n=n&&d-last<=2?n+1:1;last=d}
+   if(x.fix){
+    if(n>=3&&d-last>=2&&d-last<=3)last=d-1;
+    else if(old&&d-oldLast>=2&&d-oldLast<=3){n=old+n;old=0;if(last<d-1)last=d-1}
+   }
+   if(x.who===3&&d!==last){
+    if(d-last===1)n++;
+    else{if(n>=3){old=n;oldLast=last}n=1}
+    last=d;
+   }
   }
   const gap=today-last;
-  if(n>=3&&gap<=4)out[id]={n,state:gap<2?'on':gap===2?'fade':'lost'};
+  if(n>=3&&gap<=3)out[id]={n,state:gap<=0?'on':gap===1?'fade':'lost'};
+  else if(old&&today-oldLast<=3)out[id]={n:old,state:'lost'};
  }
  return out;
 }
+let nxRows=[],nxBusyLoad=false;
 async function nxLoadStreak(){
  if(!me)return;
- if(nxStreakUser!==me){nxStreak={};nxStreakAt=0;nxStreakUser=me}
- if(Date.now()-nxStreakAt<30000)return;
- nxStreakAt=Date.now();
- const uid=me,rows=[];
- for(let i=0;i<5;i++){
-  const {data:r,error}=await sb.from('messages').select('sender,recipient,body,created_at').or('sender.eq.'+uid+',recipient.eq.'+uid).order('created_at',{ascending:false}).range(i*1000,i*1000+999);
-  if(error)return;
-  rows.push(...r);
-  if(r.length<1000)break;
- }
- if(uid!==me)return;
- nxStreak=nxCount(rows,uid,Date.now());
- renderChats();
+ if(nxStreakUser!==me){nxStreak={};nxRows=[];nxStreakAt=0;nxStreakUser=me}
+ if(nxBusyLoad||Date.now()-nxStreakAt<15000)return;
+ nxBusyLoad=true;
+ try{
+  const uid=me,since=nxRows[0]?.created_at,fresh=[];
+  for(let i=0;i<30;i++){
+   let q=sb.from('messages').select('id,sender,recipient,body,created_at').or('sender.eq.'+uid+',recipient.eq.'+uid);
+   if(since)q=q.gte('created_at',since);
+   const {data:r,error}=await q.order('created_at',{ascending:false}).range(i*1000,i*1000+999);
+   if(error)return;
+   fresh.push(...r);
+   if(r.length<1000)break;
+  }
+  if(uid!==me)return;
+  const seen=new Set(nxRows.map(m=>m.id));
+  nxRows=[...fresh.filter(m=>!seen.has(m.id)),...nxRows];
+  nxStreak=nxCount(nxRows,uid,Date.now());
+  nxStreakAt=Date.now();
+  renderChats();nxHeadStreak();
+ }finally{nxBusyLoad=false}
+}
+function nxBadge(id){
+ const s=nxStreak[id];if(!s)return null;
+ const b=document.createElement('span');
+ b.className='nx-streak'+(s.state==='on'?'':' wait');
+ b.textContent=s.state==='lost'?'💔'+s.n+' '+L('Pulihkan','Restore'):'🔥'+s.n+(s.state==='fade'?'⌛':'');
+ if(s.state==='lost')b.onclick=e=>{e.stopPropagation();nxRestore(id,s.n)};
+ return b;
+}
+function nxHeadStreak(){
+ const name=document.querySelector('#dm .dm-name>b');if(!name||!peer)return;
+ name.querySelector('.nx-streak')?.remove();
+ const b=nxBadge(peer.id);if(b)name.appendChild(b);
 }
 async function nxRestore(id,n){
  const now=new Date(),month=now.getFullYear()*12+now.getMonth();
@@ -5512,14 +5521,10 @@ renderChats=function(){
  nxRenderBeforeStreak();
  if(nxStreakUser!==me)return;
  document.querySelectorAll('#chatList .chat-item,#mobileChatItems .chat-item').forEach(item=>{
-  const id=item.getAttribute('onclick')?.match(/openDm\('([^']+)'/)?.[1],s=nxStreak[id];
+  const id=item.getAttribute('onclick')?.match(/openDm\('([^']+)'/)?.[1];
   const name=item.querySelector('.chat-title>span');
-  if(!s||!name||name.querySelector('.nx-streak'))return;
-  const b=document.createElement('span');
-  b.className='nx-streak'+(s.state==='on'?'':' wait');
-  b.textContent=s.state==='lost'?'💔'+s.n+' '+L('Pulihkan','Restore'):'🔥'+s.n;
-  if(s.state==='lost')b.onclick=e=>{e.stopPropagation();nxRestore(id,s.n)};
-  name.appendChild(b);
+  if(!name||name.querySelector('.nx-streak'))return;
+  const b=nxBadge(id);if(b)name.appendChild(b);
  });
 };
 const nxRefreshBeforeStreak=refreshDms;
@@ -5527,57 +5532,168 @@ refreshDms=async function(){await nxRefreshBeforeStreak();nxLoadStreak().catch((
 setInterval(()=>nxLoadStreak().catch(()=>{}),60000);
 </script>
 <style>
-#draw{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:#101020;color:#f7f5ff;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
-#draw header,#draw footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0}
+#draw{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:#101020;color:#f7f5ff;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+#draw header{display:flex;align-items:center;gap:6px;padding:8px 0}
+#draw header strong{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#draw button{flex:none;min-width:40px;height:40px;padding:0 12px;border:0;border-radius:12px;background:#8b5cf629;color:inherit;font-size:14px}
+#draw button.main,#draw button[aria-pressed=true]{background:#8b5cf6;color:#fff}
 #draw .box{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
-#draw canvas{width:min(100cqw,75cqh);aspect-ratio:3/4;background:#fff;border-radius:16px;touch-action:none}
-#draw .ink{width:32px;height:32px;border-radius:50%;border:2px solid transparent}
-#draw .ink[aria-pressed=true]{border-color:#fff;transform:scale(1.15)}
+#draw canvas{width:min(100cqw,75cqh);aspect-ratio:3/4;background:#fff;border-radius:14px;touch-action:none}
+#draw .row{display:flex;gap:7px;overflow-x:auto;padding:4px 2px;align-items:center}
+#draw .tool{min-width:58px;height:48px;padding:0 6px;font-size:18px;line-height:1.1}
+#draw .tool small{display:block;font-size:10px}
+#draw .ink{min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;border:2px solid #fff4}
+#draw .ink[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #8b5cf6}
+#draw input[type=color]{flex:none;width:36px;height:32px;padding:0;border:0;background:none}
+#draw input[type=range]{width:100%;accent-color:#8b5cf6}
 </style>
 <script>
 /* GAMBAR BARENG: langsung lewat Supabase Realtime, tidak disimpan */
-let drawCh=null,drawLines=[],drawColor='#111126';
+let drawCh=null,drawItems=[],drawColor='#111126',drawTool='pen',drawSize=8,drawAuto=true,drawFill=false;
+function nxSnapEnd(a,b,tool){
+ let dx=b[0]-a[0],dy=b[1]-a[1];
+ if(tool==='line'||tool==='arrow'){
+  const r=Math.hypot(dx,dy),step=Math.PI/4,ang=Math.atan2(dy,dx),near=Math.round(ang/step)*step;
+  if(Math.abs(ang-near)<.11)return[Math.round(a[0]+r*Math.cos(near)),Math.round(a[1]+r*Math.sin(near))];
+ }else{
+  const w=Math.abs(dx),h=Math.abs(dy);
+  if(Math.abs(w-h)<.12*Math.max(w,h)){const s=(w+h)/2;return[a[0]+Math.sign(dx)*s,a[1]+Math.sign(dy)*s]}
+ }
+ return b;
+}
+// coretan bebas yang mirip garis / lingkaran / kotak dirapikan
+function nxTidy(p){
+ if(p.length<6)return null;
+ let len=0;for(let i=1;i<p.length;i++)len+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+ const a=p[0],z=p[p.length-1],gap=Math.hypot(z[0]-a[0],z[1]-a[1]);
+ if(len<60)return null;
+ if(gap/len>.93)return{t:'line',p:[a,nxSnapEnd(a,z,'line')]};
+ if(gap>len*.18)return null;
+ const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const rx=(x1-x0)/2,ry=(y1-y0)/2;if(rx<20||ry<20)return null;
+ let oval=0,box=0;
+ for(const [x,y] of p){
+  oval+=Math.abs(Math.hypot((x-x0-rx)/rx,(y-y0-ry)/ry)-1);
+  box+=Math.min(x-x0,x1-x,y-y0,y1-y)/Math.min(rx,ry);
+ }
+ oval/=p.length;box/=p.length;
+ if(box<.09&&box<oval)return{t:'rect',p:[[x0,y0],nxSnapEnd([x0,y0],[x1,y1],'rect')]};
+ if(oval<.13)return{t:'oval',p:[[x0,y0],nxSnapEnd([x0,y0],[x1,y1],'oval')]};
+ return null;
+}
+function nxPaintItem(g,l){
+ const [a,b]=[l.p[0],l.p[l.p.length-1]],w=l.w||8;
+ g.save();g.strokeStyle=g.fillStyle=l.c;g.lineWidth=w;g.lineCap=g.lineJoin='round';
+ if(l.t==='marker')g.globalAlpha=.35;
+ g.beginPath();
+ if(l.t==='line'||l.t==='arrow'){
+  g.moveTo(...a);g.lineTo(...b);
+  if(l.t==='arrow'){const q=Math.atan2(b[1]-a[1],b[0]-a[0]),h=18+w*2;for(const s of[-.5,.5]){g.moveTo(...b);g.lineTo(b[0]-h*Math.cos(q+s),b[1]-h*Math.sin(q+s))}}
+  g.stroke();
+ }else if(l.t==='rect'||l.t==='oval'||l.t==='tri'){
+  const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),W=Math.abs(b[0]-a[0]),H=Math.abs(b[1]-a[1]);
+  if(l.t==='rect')g.rect(x,y,W,H);
+  else if(l.t==='oval')g.ellipse(x+W/2,y+H/2,W/2,H/2,0,0,7);
+  else{g.moveTo(x+W/2,y);g.lineTo(x+W,y+H);g.lineTo(x,y+H);g.closePath()}
+  if(l.f)g.fill();g.stroke();
+ }else if(l.p.length===1){g.arc(a[0],a[1],w/2,0,7);g.fill()}
+ else if(l.t==='rainbow'){for(let i=1;i<l.p.length;i++){g.strokeStyle='hsl('+i*8%360+',90%,55%)';g.beginPath();g.moveTo(...l.p[i-1]);g.lineTo(...l.p[i]);g.stroke()}}
+ else{if(l.t==='neon'){g.shadowColor=l.c;g.shadowBlur=24}l.p.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));g.stroke()}
+ g.restore();
+}
 function openDraw(){
  if(!peer)return;
  closeDraw();
  const to=peer.id,v=document.createElement('div');v.id='draw';
- const inks=['#111126','#ef4444','#f59e0b','#10b981','#3b82f6','#a855f7','#ffffff'];
- v.innerHTML='<header><button class="action-btn" data-a="close">←</button><strong id="drawState">Menyambungkan...</strong><button class="action-btn primary" data-a="invite">Ajak</button></header><div class="box"><canvas width="900" height="1200"></canvas></div><footer>'+
-  inks.map((c,i)=>'<button class="ink" data-c="'+c+'" style="background:'+c+'" aria-label="'+(c==='#ffffff'?'Penghapus':'Warna '+(i+1))+'" aria-pressed="'+(c===drawColor)+'"></button>').join('')+'<button class="action-btn" data-a="clear">Hapus semua</button></footer>';
- v.querySelector('footer').style.flexWrap='wrap';
+ const tools=[['pen','✏️',L('Pensil','Pencil')],['marker','🖍️',L('Stabilo','Marker')],['erase','🧽',L('Penghapus','Eraser')],['line','╱',L('Garis','Line')],['arrow','↗',L('Panah','Arrow')],['rect','▭',L('Kotak','Box')],['oval','◯',L('Lingkaran','Circle')],['tri','△',L('Segitiga','Triangle')]];
+ if(nxTier()>1)tools.push(['rainbow','🌈',L('Pelangi','Rainbow')]);
+ if(nxTier()>2)tools.push(['neon','💡','Neon']);
+ const inks=['#111126','#6b7280','#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#92400e','#ffffff'];
+ v.innerHTML='<header><button data-a="close" aria-label="'+L('Tutup','Close')+'">←</button><strong id="drawState">'+L('Menyambungkan...','Connecting...')+'</strong><button data-a="undo" aria-label="Undo">↶</button><button data-a="redo" aria-label="Redo">↷</button><button data-a="invite" class="main">'+L('Ajak','Invite')+'</button></header><div class="box"><canvas width="900" height="1200"></canvas></div><footer>'
+ +'<div class="row">'+tools.map(([k,i,n])=>'<button class="tool" data-t="'+k+'" aria-pressed="'+(k===drawTool)+'">'+i+'<small>'+n+'</small></button>').join('')+'</div>'
+ +'<div class="row">'+inks.map(c=>'<button class="ink" data-c="'+c+'" style="background:'+c+'" aria-label="'+c+'" aria-pressed="'+(c===drawColor)+'"></button>').join('')+'<input type="color" value="'+drawColor+'" aria-label="'+L('Warna lain','Custom color')+'"></div>'
+ +'<div class="row"><input type="range" min="2" max="60" value="'+drawSize+'" aria-label="'+L('Ukuran','Size')+'"></div>'
+ +'<div class="row"><button data-a="auto" aria-pressed="'+drawAuto+'">✨ '+L('Auto rapi','Auto shape')+'</button><button data-a="fill" aria-pressed="'+drawFill+'">'+L('Isi warna','Fill')+'</button><button data-a="save">'+L('Simpan','Save')+'</button><button data-a="clear">'+L('Hapus semua','Clear')+'</button></div></footer>';
  document.body.appendChild(v);
- const cv=v.querySelector('canvas'),g=cv.getContext('2d');
- const paint=l=>{
-  g.strokeStyle=g.fillStyle=l.c;g.lineWidth=l.c==='#ffffff'?44:8;g.lineCap=g.lineJoin='round';
-  g.beginPath();l.p.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));
-  if(l.p.length===1){g.arc(l.p[0][0],l.p[0][1],g.lineWidth/2,0,7);g.fill()}else g.stroke();
- };
- const redraw=()=>{g.clearRect(0,0,900,1200);drawLines.forEach(paint)};
- const add=l=>{const old=drawLines.find(x=>x.id===l.id);if(old)old.p.push(...l.p);else drawLines.push({id:l.id,c:l.c,p:[...l.p]});redraw()};
+ const cv=v.querySelector('canvas'),g=cv.getContext('2d'),redo=[],mine=[];
+ let frame=0,line=null,queue=[],timer=0,asked=false;
+ const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;g.fillStyle='#fff';g.fillRect(0,0,900,1200);drawItems.forEach(l=>nxPaintItem(g,l))})};
  const send=(event,payload)=>drawCh?.send({type:'broadcast',event,payload:payload||{}});
- drawLines=[];
+ const set=l=>{const i=drawItems.findIndex(x=>x.id===l.id);if(i<0)drawItems.push(l);else drawItems[i]=l;redraw()};
+ const add=l=>{const old=drawItems.find(x=>x.id===l.id);if(old){old.p.push(...l.p);redraw()}else set({...l,p:[...l.p]})};
+ const drop=id=>{drawItems=drawItems.filter(x=>x.id!==id);redraw()};
+ const state=t=>{if($('drawState'))$('drawState').textContent=t};
+ const joined=()=>state(L('Teman bergabung','Friend joined'));
+ drawItems=[];redraw();
  drawCh=sb.channel('nx-draw:'+[me,to].sort().join(':'))
   .on('broadcast',{event:'line'},({payload})=>add(payload))
-  .on('broadcast',{event:'clear'},()=>{drawLines=[];redraw()})
-  .on('broadcast',{event:'hello'},()=>{$('drawState').textContent='Teman bergabung';drawLines.forEach(l=>send('full',l))})
-  .on('broadcast',{event:'full'},({payload})=>{const i=drawLines.findIndex(x=>x.id===payload.id);if(i<0)drawLines.push(payload);else if(payload.p.length>drawLines[i].p.length)drawLines[i]=payload;$('drawState').textContent='Teman bergabung';redraw()})
-  .subscribe(s=>{if(s==='SUBSCRIBED'){$('drawState').textContent='Gambar bareng';send('hello')}});
- let line=null,queue=[],timer=0;
- const flush=()=>{clearTimeout(timer);timer=0;if(line&&queue.length)send('line',{id:line.id,c:line.c,p:queue});queue=[]};
+  .on('broadcast',{event:'set'},({payload})=>set(payload))
+  .on('broadcast',{event:'del'},({payload})=>drop(payload.id))
+  .on('broadcast',{event:'askclear'},()=>{
+   if(!confirm(L('Temanmu ingin menghapus semua gambar. Setuju?','Your friend wants to clear the drawing. Agree?'))){send('noclear');return}
+   drawItems=[];mine.length=redo.length=0;redraw();send('clear');
+  })
+  .on('broadcast',{event:'noclear'},()=>{asked=false;toast(L('Temanmu menolak','Your friend said no'))})
+  .on('broadcast',{event:'clear'},()=>{if(!asked)return;asked=false;drawItems=[];mine.length=redo.length=0;redraw()})
+  .on('broadcast',{event:'hello'},async()=>{joined();for(const l of [...drawItems]){send('set',l);await new Promise(r=>setTimeout(r,120))}send('here')})
+  .on('broadcast',{event:'here'},joined)
+  .subscribe(s=>{if(s==='SUBSCRIBED'){state(L('Gambar bareng','Draw together'));send('hello')}});
+ const flush=()=>{
+  clearTimeout(timer);timer=0;if(!line)return;
+  if(line.shape)send('set',line.item);
+  else if(queue.length)send('line',{...line.item,p:queue});
+  queue=[];
+ };
  const at=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*900/r.width),Math.round((e.clientY-r.top)*1200/r.height)]};
- const put=p=>{add({id:line.id,c:line.c,p:[p]});queue.push(p);if(!timer)timer=setTimeout(flush,100)};
- cv.onpointerdown=e=>{if(line)return;cv.setPointerCapture(e.pointerId);line={id:me+Date.now(),c:drawColor,pointer:e.pointerId};put(at(e))};
- cv.onpointermove=e=>{if(line?.pointer===e.pointerId)put(at(e))};
- cv.onpointerup=cv.onpointercancel=e=>{if(line?.pointer===e.pointerId){flush();line=null}};
+ const later=()=>{if(!timer)timer=setTimeout(flush,120)};
+ cv.onpointerdown=e=>{
+  if(line)return;cv.setPointerCapture(e.pointerId);
+  const p=at(e),erase=drawTool==='erase',shape=['line','arrow','rect','oval','tri'].includes(drawTool);
+  const item={id:me+'-'+Date.now(),t:erase?'pen':drawTool,c:erase?'#ffffff':drawColor,w:erase?drawSize*3:drawTool==='marker'?drawSize*3:drawSize,f:drawFill,p:shape?[p,p]:[p]};
+  line={item,shape,pointer:e.pointerId,erase};
+  set({...item,p:[...item.p]});line.item=drawItems[drawItems.length-1];
+  if(!shape){queue.push(p);later()}
+ };
+ cv.onpointermove=e=>{
+  if(line?.pointer!==e.pointerId)return;
+  const p=at(e),l=line.item;
+  if(line.shape)l.p=[l.p[0],drawAuto?nxSnapEnd(l.p[0],p,l.t):p];
+  else{l.p.push(p);queue.push(p)}
+  redraw();later();
+ };
+ cv.onpointerup=cv.onpointercancel=e=>{
+  if(line?.pointer!==e.pointerId)return;
+  const l=line.item;flush();
+  if(drawAuto&&!line.erase&&l.t==='pen'){const neat=nxTidy(l.p);if(neat){Object.assign(l,neat);send('set',l);redraw()}}
+  mine.push(l.id);redo.length=0;line=null;
+ };
+ v.oninput=e=>{
+  if(e.target.type==='range')drawSize=+e.target.value;
+  if(e.target.type==='color'){drawColor=e.target.value;v.querySelectorAll('.ink').forEach(x=>x.setAttribute('aria-pressed',false));if(drawTool==='erase')pick('pen')}
+ };
+ const pick=t=>{drawTool=t;v.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===t))};
  v.onclick=async e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.c){drawColor=b.dataset.c;v.querySelectorAll('.ink').forEach(x=>x.setAttribute('aria-pressed',x===b))}
-  if(b.dataset.a==='close')closeDraw();
-  if(b.dataset.a==='clear'&&confirm('Hapus gambar untuk berdua?')){drawLines=[];redraw();send('clear')}
-  if(b.dataset.a==='invite'){
+  const b=e.target.closest('button');if(!b||line)return;
+  const a=b.dataset.a;
+  if(b.dataset.t)pick(b.dataset.t);
+  if(b.dataset.c){drawColor=b.dataset.c;v.querySelectorAll('.ink').forEach(x=>x.setAttribute('aria-pressed',x===b));if(drawTool==='erase')pick('pen')}
+  if(a==='close')closeDraw();
+  if(a==='auto'){drawAuto=!drawAuto;b.setAttribute('aria-pressed',drawAuto)}
+  if(a==='fill'){drawFill=!drawFill;b.setAttribute('aria-pressed',drawFill)}
+  if(a==='undo'){
+   while(mine.length){const l=drawItems.find(x=>x.id===mine.pop());if(l){redo.push(l);drop(l.id);send('del',{id:l.id});break}}
+  }
+  if(a==='redo'){const l=redo.pop();if(l){mine.push(l.id);set(l);send('set',l)}}
+  if(a==='save')cv.toBlob(async blob=>{
+   const file=new File([blob],'nexora-draw.png',{type:'image/png'});
+   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(x){}return}
+   const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+  });
+  if(a==='clear'&&confirm(L('Minta persetujuan teman untuk menghapus semua?','Ask your friend to agree to clearing everything?'))){asked=true;send('askclear');toast(L('Menunggu persetujuan teman (teman harus sedang membuka kanvas)','Waiting for your friend (they must have the canvas open)'))}
+  if(a==='invite'){
    b.disabled=true;
-   const {error}=await sb.from('messages').insert({recipient:to,body:'🎨 Ayo gambar bareng! Buka chat ini lalu tekan tombol 🎨'});
-   toast(error?'Gagal: '+error.message:'Ajakan terkirim');b.disabled=!error;
+   const {error}=await sb.from('messages').insert({recipient:to,body:L('🎨 Ayo gambar bareng! Buka chat ini lalu tekan tombol 🎨','🎨 Let’s draw together! Open this chat and tap 🎨')});
+   toast(error?L('Gagal: ','Failed: ')+error.message:L('Ajakan terkirim','Invite sent'));b.disabled=!error;
   }
  };
 }
@@ -5592,6 +5708,215 @@ showDm=function(p){
 };
 const nxCloseBeforeDraw=closeDm;
 closeDm=function(){closeDraw();nxCloseBeforeDraw()};
+</script>
+<style>
+#dm .nx-head.pv-head{gap:4px;padding:8px 6px;justify-content:flex-start;border-bottom:1px solid var(--line)}
+#dm .nx-head.pv-head>button{width:36px;height:40px;padding:0;background:none;box-shadow:none}
+#dm .nx-head .nx-pill{gap:0;padding:0;background:none;box-shadow:none;flex:none}
+#dm .nx-head .nx-pill button{width:42px;height:42px;padding:0;display:grid;place-items:center}
+#dm .nx-head .nx-who{flex:1;min-width:0;gap:10px;padding:0}
+#dm .nx-head .nx-who>:first-child{flex:none;width:40px;height:40px;margin:0}
+#dm .nx-head .dm-name{display:block;line-height:1.3;font-size:16px}
+#dm .nx-head .dm-name>b,#dm .nx-head .dm-name>small{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dm .nx-head .dm-name>small{font-size:12px}
+</style>
+<script>
+const showDmBeforeTidy=showDm;
+showDm=function(p){
+ showDmBeforeTidy(p);
+ const head=$('dm')?.querySelector('.nx-head');if(!head)return;
+ head.querySelector('[aria-label="Gambar bareng"]')?.remove();
+ const name=head.querySelector('.dm-name'),status=$('dmSeen'),b=document.createElement('b');
+ b.append(...[...name.childNodes].filter(n=>n!==status));
+ name.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4');
+ name.prepend(b);
+ nxHeadStreak();
+ const box=$('dm').querySelector('.ch-send .dm-box'),input=$('dmText');
+ if(box&&input){
+  const draw=document.createElement('button');draw.type='button';draw.textContent='🎨';
+  draw.setAttribute('aria-label','Gambar bareng');draw.onclick=openDraw;
+  draw.style.cssText='flex:none;width:34px;height:34px;padding:0;border:0;background:none;font-size:21px';
+  input.after(draw);
+ }
+};
+</script>
+<style>
+.nx-on,#dm .nx-head .dm-name>small.nx-on{color:#4ade80}
+#ciSeen{display:block;min-height:19px;font-size:13px;color:var(--muted);margin-bottom:2px}
+#ciSeen.nx-on{color:#4ade80}
+#ciSeen.nx-on::before{content:'● '}
+#contactInfo .ci-block{margin:12px;padding:6px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
+#contactInfo .ci-block>small{display:block;padding:8px 10px}
+#contactInfo .ci-media{padding:2px 8px 8px}
+#contactInfo .ci-row,#contactInfo .pv-row{display:block;width:100%;box-sizing:border-box;margin:0;padding:14px 12px;border:0;border-radius:12px;background:none;color:inherit;text-align:left;font-size:15px;line-height:1.4}
+#contactInfo .ci-row+.ci-row,#contactInfo .pv-row+.pv-row,#ciGroups .ci-row{border-top:1px solid var(--line);border-radius:0}
+#contactInfo .ci-row small,#contactInfo .pv-row small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+#contactInfo button.ci-row:active,#contactInfo button.pv-row:active{background:#8b5cf629}
+#contactInfo .ci-row.ci-danger{color:#fb7185}
+</style>
+<script>
+function nxSeenText(t){
+ const d=new Date(t),ago=Date.now()-d;
+ if(ago<35000)return 'online';
+ const pre=L('terakhir dilihat ','last seen ');
+ if(ago<60000)return pre+L('baru saja','just now');
+ if(ago<36e5)return pre+Math.floor(ago/60000)+L(' menit lalu',' min ago');
+ const days=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);
+ if(days===0)return pre+L('hari ini ','today ')+hm(t);
+ if(days===1)return pre+L('kemarin ','yesterday ')+hm(t);
+ return pre+d.toLocaleDateString(L('id-ID','en-GB'),{day:'numeric',month:'short'})+' '+hm(t);
+}
+const contactInfoBeforeSeen=contactInfo;
+contactInfo=function(){
+ const done=contactInfoBeforeSeen();
+ const h=document.querySelector('#contactInfo .ci-hero h2');
+ if(h&&!$('ciSeen')){h.insertAdjacentHTML('afterend','<span id="ciSeen"></span>');checkSeen()}
+ return done;
+};
+</script>
+<style>
+.gr-quote{display:block;border-left:3px solid #a78bfa;padding:2px 8px;margin:2px 0 5px;font-size:12px;opacity:.8}
+#grReply{display:flex;gap:8px;align-items:center;padding:6px 14px;font-size:13px;color:var(--muted)}
+#grReply span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#grReply button{border:0;background:none;color:inherit;font-size:18px}
+</style>
+<script>
+/* GRUP ala WhatsApp: balas, salin, hapus, cari, hanya admin */
+let grQuote='',grFind='';
+function groupMsg(id){
+ const m=groupRows.find(x=>String(x.id)===id);if(!m)return;
+ openPanel(L('Pesan','Message'),'',act('↩ '+L('Balas','Reply'),"grReplyTo('"+id+"')")+(m.body?act('📋 '+L('Salin','Copy'),"grCopy('"+id+"')"):'')+(m.sender===me?act('🗑 '+L('Hapus untuk semua','Delete for everyone'),"grDelete('"+id+"')"):''));
+}
+const grText=m=>String(m.body||'').replace(/^┃ .*\n/,'');
+function grReplyTo(id){
+ const m=groupRows.find(x=>String(x.id)===id),who=groupPeople.find(x=>x.id===m.sender);
+ closeModal();grCancel();
+ grQuote=(who?who.display_name||who.usn:'?')+': '+(grText(m)||L('Foto','Photo')).replace(/\s+/g,' ').slice(0,60);
+ document.querySelector('#dm .ch-send')?.insertAdjacentHTML('beforebegin','<div id="grReply"><span>↩ '+escapeHtml(grQuote)+'</span><button onclick="grCancel()">✕</button></div>');
+ $('dmText')?.focus();
+}
+function grCancel(){grQuote='';$('grReply')?.remove()}
+function grCopy(id){navigator.clipboard.writeText(grText(groupRows.find(x=>String(x.id)===id)));closeModal();toast(L('Disalin','Copied'))}
+async function grDelete(id){
+ closeModal();if(!confirm(L('Hapus pesan ini untuk semua?','Delete this message for everyone?')))return;
+ const {data:r,error}=await sb.from('group_messages').delete().eq('id',id).eq('sender',me).select();
+ if(error||!r?.length){toast(L('Gagal menghapus','Could not delete'));return}
+ groupSig='';loadGroup();
+}
+sendGroup=async function(e){
+ e.preventDefault();const input=$('dmText'),text=input.value.trim();if(!text)return;
+ const quote=grQuote,body=(quote?'┃ '+quote+'\n':'')+text;
+ input.value='';grCancel();
+ if(!await postGroup(group.id,{body:body.slice(0,4000)}))input.value=text;
+};
+const openGroupBeforeWa=openGroup;
+openGroup=function(id){grQuote=grFind='';openGroupBeforeWa(id)};
+function grSearch(){
+ const q=prompt(L('Cari di grup (kosongkan untuk semua)','Search this group (empty shows all)'),grFind);
+ if(q===null)return;grFind=q.trim().toLowerCase();$('groupPage')?.remove();groupSig='';loadGroup();
+}
+const groupInfoBeforeWa=groupInfo;
+groupInfo=async function(){
+ await groupInfoBeforeWa();
+ const page=$('groupPage');if(!page||!gd)return;
+ const {data:on,error}=await sb.rpc('group_only_admin',{p_group:gd.id});
+ const row=(t,a)=>'<button class="pv-row" onclick="'+a+'"><div>'+t+'</div></button>';
+ page.querySelector('.ci-card').insertAdjacentHTML('afterend','<div class="ci-card">'+row('🔍 '+L('Cari pesan','Search messages'),'grSearch()')+(gd.admin===me&&!error?row('📢 '+L('Hanya admin yang bisa kirim: ','Only admins can send: ')+(on?L('AKTIF','ON'):L('MATI','OFF')),'grOnlyAdmin('+!on+')'):'')+'</div>');
+};
+async function grOnlyAdmin(on){
+ const {error}=await sb.rpc('set_group_only_admin',{p_group:gd.id,p_on:on});
+ if(error){toast(L('Gagal: ','Failed: ')+error.message);return}
+ groupInfo();
+}
+
+/* VIP berbayar */
+const NX_PRICES=['Rp2.000','Rp4.500','Rp7.500'];
+const nxPerks=()=>[
+ [L('NameTag bronze + mahkota','Bronze NameTag + crown'),L('Nada, judul, dan isi notifikasi sendiri','Custom notification tone, title and text'),L('Ringtone panggilan sendiri','Custom call ringtone'),L('Ganti font chat','Change chat font')],
+ [L('Semua fitur Basic','Everything in Basic'),L('NameTag silver','Silver NameTag'),L('Warna bubble chat sendiri','Custom chat bubble color'),L('Kuas pelangi di Gambar Bareng','Rainbow brush in drawing'),L('Ganti background chat pakai fotomu','Use your own photo as chat background'),L('Ganti bentuk bubble','Change bubble shape')],
+ [L('Semua fitur Pro','Everything in Pro'),L('NameTag gold','Gold NameTag'),L('Bubble gradasi','Gradient bubbles'),L('Kuas neon di Gambar Bareng','Neon brush in drawing'),L('Background chat bergerak','Live animated chat background')]];
+async function nxLoadVip(){
+ if(!me||!sb)return;
+ const {data:r,error}=await sb.rpc('my_vip');
+ if(error)return;
+ nxSrv={user:me,tier:r?.[0]?.tier||0,until:r?.[0]?+new Date(r[0].until):0};
+ nxStatus();nxBubble();
+}
+setInterval(nxLoadVip,30000);setTimeout(nxLoadVip,3000);
+openSubs=async function(){
+ await nxLoadVip();
+ const {data:pay,error}=await sb.rpc('vip_pay_info'),t=nxTier(),perks=nxPerks();
+ const owner=data.role==='owner';
+ openPanel('Subscription',L('Berlaku 30 hari','Valid for 30 days'),
+  NX_TIERS.map(([name,,hex],i)=>'<div class="vip'+(i<t?' on':'')+'"><b style="color:'+hex+'">👑 '+name+' · '+NX_PRICES[i]+(i<t?' ✓':'')+'</b><small>'+perks[i].map(x=>'• '+x).join('<br>')+'</small></div>').join('')
+  +'<p class="vip-f"><b>'+L('Cara bayar','How to pay')+'</b><br>1. '+L('Transfer sesuai harga paket ke:','Transfer the plan price to:')+'<br><b style="white-space:pre-wrap">'+escapeHtml(pay||L('Nomor pembayaran belum diisi owner','The owner has not added payment details yet'))+'</b><br>2. '+L('Kirim bukti transfer dan username kamu (@) ke owner lewat chat.','Send the receipt and your @username to the owner by chat.')+'<br>3. '+L('VIP aktif setelah owner mengecek.','VIP turns on after the owner checks it.')+'</p>'
+  +(owner?'<p class="vip-f"><b>Owner</b></p><textarea id="payInfo" maxlength="300" placeholder="DANA / GoPay 08xx a.n. ...">'+escapeHtml(pay||'')+'</textarea><button class="vip on" onclick="nxSavePay()">'+L('Simpan nomor pembayaran','Save payment details')+'</button><input id="vipUser" placeholder="username"><select id="vipTier">'+NX_TIERS.map((x,i)=>'<option value="'+(i+1)+'">'+x[0]+'</option>').join('')+'<option value="0">'+L('Cabut VIP','Remove VIP')+'</option></select><button class="vip on" onclick="nxGive()">'+L('Terapkan VIP','Apply VIP')+'</button>':''));
+};
+async function nxSavePay(){
+ const {error}=await sb.rpc('owner_set_pay_info',{p_text:$('payInfo').value.trim()});
+ toast(error?L('Gagal: ','Failed: ')+error.message:L('Tersimpan','Saved'));
+}
+async function nxGive(){
+ const usn=$('vipUser').value.trim().replace(/^@/,''),tier=+$('vipTier').value;
+ if(!usn||!confirm(L('Sudah cek pembayaran? Terapkan ke @','Payment checked? Apply to @')+usn))return;
+ const {error}=await sb.rpc('owner_set_vip',{p_usn:usn,p_tier:tier});
+ toast(error?L('Gagal: ','Failed: ')+error.message:L('VIP diperbarui','VIP updated'));
+}
+const NX_BUBBLES={'':'Default','#0f766e':'Teal','#be185d':'Pink','#1d4ed8':'Blue','#b45309':'Amber','linear-gradient(135deg,#7c3aed,#db2777)':'✨ Sunset','linear-gradient(135deg,#0369a1,#047857)':'✨ Aurora'};
+function nxBubble(){
+ let c=localStorage.getItem('nexora_bubble')||'';
+ const t=nxTier();if(!(c in NX_BUBBLES)||t<2||(c.startsWith('linear')&&t<3))c='';
+ let s=$('nxBubbleCss');if(!s){s=document.createElement('style');s.id='nxBubbleCss';document.head.append(s)}
+ const css=c?'.message.mine .bubble{background:'+c+'!important;color:#fff}':'';
+ if(s.textContent!==css)s.textContent=css;
+}
+const subsSettingBefore=openSubsSetting;
+openSubsSetting=function(){
+ subsSettingBefore();const t=nxTier();if(t<2)return;
+ const now=localStorage.getItem('nexora_bubble')||'';
+ $('modalFields').insertAdjacentHTML('beforeend','<label class="vip-f">'+L('Warna bubble (di HP ini)','Bubble color (this phone)')+'<select onchange="localStorage.setItem(\'nexora_bubble\',this.value);nxBubble()">'+Object.entries(NX_BUBBLES).filter(([v])=>t>2||!v.startsWith('linear')).map(([v,n])=>'<option value="'+v+'"'+(v===now?' selected':'')+'>'+n+'</option>').join('')+'</select></label>');
+};
+</script>
+<script>
+/* Fitur VIP tambahan: font, background chat, bentuk bubble, background bergerak */
+const vipGet=k=>localStorage.getItem('nexora_'+k)||'';
+function vipSet(k,v){
+ try{v?localStorage.setItem('nexora_'+k,v):localStorage.removeItem('nexora_'+k)}catch(e){toast(L('Penyimpanan penuh','Storage is full'));return}
+ vipStyle();
+}
+const VIP_FONTS={'':'Default','Georgia,serif':'Serif','monospace':'Mono','cursive':L('Tulisan tangan','Handwriting')};
+const VIP_SHAPES={'':'Default','24px':L('Bulat','Round'),'4px':L('Kotak','Square'),'22px 4px 22px 4px':L('Daun','Leaf')};
+const VIP_LIVE={'':L('Mati','Off'),'#1e1b4b,#701a75,#0c4a6e':'Galaxy','#052e16,#155e75,#1e3a8a':'Aurora','#450a0a,#7c2d12,#581c87':'Sunset'};
+function vipStyle(){
+ const t=nxTier();let css='';
+ if(t>0&&VIP_FONTS[vipGet('font')]&&vipGet('font'))css+='.bubble,#dmText{font-family:'+vipGet('font')+'!important}';
+ const bg=vipGet('bg'),live=vipGet('live');
+ if(t>1){
+  if(VIP_SHAPES[vipGet('shape')]&&vipGet('shape'))css+='.message .bubble{border-radius:'+vipGet('shape')+'!important}';
+  if(bg.startsWith('data:image/jpeg;base64,'))css+='#dmList{background:linear-gradient(#0006,#0006),url("'+bg+'") center/cover!important}';
+ }
+ if(t>2&&live&&VIP_LIVE[live])css+='#dmList{background:linear-gradient(135deg,'+live+') 0 0/300% 300%!important;animation:vipLive 12s ease infinite alternate}@keyframes vipLive{to{background-position:100% 100%}}@media(prefers-reduced-motion:reduce){#dmList{animation:none}}';
+ let s=$('vipCss');if(!s){s=document.createElement('style');s.id='vipCss';document.head.append(s)}
+ if(s.textContent!==css)s.textContent=css;
+}
+async function vipPhoto(input){
+ const file=input.files[0];input.value='';if(!file)return;
+ try{
+  const img=await createImageBitmap(file),k=Math.min(1,1080/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  vipSet('live','');vipSet('bg',c.toDataURL('image/jpeg',.7));toast(L('Background diganti','Background changed'));
+ }catch(e){toast(L('Foto tidak bisa dibuka','The photo can’t be opened'))}
+}
+const subsSettingBeforeMore=openSubsSetting;
+openSubsSetting=function(){
+ subsSettingBeforeMore();const t=nxTier();if(!t)return;
+ const pick=(k,label,list)=>'<label class="vip-f">'+label+'<select onchange="vipSet(\''+k+'\',this.value)">'+Object.entries(list).map(([v,n])=>'<option value="'+v+'"'+(v===vipGet(k)?' selected':'')+'>'+n+'</option>').join('')+'</select></label>';
+ let h=pick('font',L('Font chat','Chat font'),VIP_FONTS);
+ if(t>1)h+=pick('shape',L('Bentuk bubble','Bubble shape'),VIP_SHAPES)+'<label class="vip on">🖼 '+L('Ganti background chat (dari galeri)','Change chat background (from gallery)')+'<input type="file" accept="image/*" hidden onchange="vipPhoto(this)"></label><button class="vip" onclick="vipSet(\'bg\',\'\')">'+L('Kembalikan background asli','Reset background')+'</button>';
+ if(t>2)h+=pick('live',L('Background bergerak','Live background'),VIP_LIVE);
+ $('modalFields').insertAdjacentHTML('beforeend',h);
+};
+setInterval(vipStyle,5000);
 </script>
 </body>
 </html>
