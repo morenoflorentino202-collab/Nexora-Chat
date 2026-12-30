@@ -5323,24 +5323,42 @@ function openSubsSetting(){
 }
 nxStatus();setInterval(nxStatus,5000);
 /* NameTag: warnai nama sendiri di semua tampilan (hanya di HP ini) */
+// hanya ubah yang berbeda, supaya animasi tidak mengulang (kedip)
 function nxPaint(){
- const t=data.role==='owner'?4:nxTier(),name=String(data.name||'').trim();
- document.querySelectorAll('.nx-me').forEach(e=>e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4'));
+ const t=data.role==='owner'?4:nxTier(),name=String(data.name||'').trim(),want=new Map();
  nxOthers();
- if(!t||!name)return;
- const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
- for(let n;(n=w.nextNode());){
-  const text=n.nodeValue.trim(),p=n.parentElement;
-  if((text===name||text.startsWith(name+' · '))&&!p.closest('script,style,textarea,select'))p.classList.add('nx-me','nx-t'+t);
+ document.querySelectorAll('.nx-tag').forEach(e=>{const c=nxTags.get(e.dataset.ref);if(c?.t)want.set(e.parentElement,c.t)});
+ if(t&&name){
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());){
+   const text=n.nodeValue.trim(),p=n.parentElement;
+   if((text===name||text.startsWith(name+' · '))&&!p.closest('script,style,textarea,select'))want.set(p,t);
+  }
  }
+ document.querySelectorAll('.nx-me').forEach(e=>{if(!want.has(e)){e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4');e.style.animationDelay=''}});
+ want.forEach((tier,e)=>{
+  if(e.classList.contains('nx-me')&&e.classList.contains('nx-t'+tier))return;
+  e.classList.remove('nx-t1','nx-t2','nx-t3','nx-t4');e.classList.add('nx-me','nx-t'+tier);
+  // samakan fase kilau antar elemen yang baru dibuat
+  const now=performance.now();
+  e.style.animationDelay=tier===4?-(now%3000)+'ms,'+-(now%6000)+'ms':-(now%2200)+'ms';
+ });
+}
+// api selalu paling belakang dan tidak ikut berkilau
+function nxAddStreak(name,badge){
+ if(!name.querySelector(':scope>.nx-nm')){
+  const inner=document.createElement('span');inner.className='nx-nm';
+  inner.append(...name.childNodes);name.append(inner);
+  name.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4');name.style.animationDelay='';
+ }
+ name.append(badge);
 }
 /* NameTag orang lain (butuh nametag.sql) */
 const nxTags=new Map();
 let nxBusy=false;
 async function nxOthers(){
  const tags=[...document.querySelectorAll('.nx-tag')];
- tags.forEach(e=>{const c=nxTags.get(e.dataset.ref);if(c?.t)e.parentElement.classList.add('nx-me','nx-t'+c.t)});
- const need=[...new Set(tags.map(e=>e.dataset.ref))].filter(r=>!(Date.now()-nxTags.get(r)?.at<60000));
+  const need=[...new Set(tags.map(e=>e.dataset.ref))].filter(r=>!(Date.now()-nxTags.get(r)?.at<60000));
  if(!need.length||nxBusy)return;
  nxBusy=true;
  try{
@@ -5358,7 +5376,7 @@ async function nxSync(){
 }
 setInterval(nxSync,10000);
 let nxWait;
-new MutationObserver(()=>{if(!nxWait)nxWait=setTimeout(()=>{nxWait=0;nxPaint()},150)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+new MutationObserver(()=>{if(!nxWait)nxWait=requestAnimationFrame(()=>{nxWait=0;nxPaint()})}).observe(document.body,{childList:true,subtree:true,characterData:true});
 nxPaint();setInterval(nxPaint,5000);
 </script>
 <script>
@@ -5503,7 +5521,7 @@ function nxBadge(id){
 function nxHeadStreak(){
  const name=document.querySelector('#dm .dm-name>b');if(!name||!peer)return;
  name.querySelector('.nx-streak')?.remove();
- const b=nxBadge(peer.id);if(b)name.appendChild(b);
+ const b=nxBadge(peer.id);if(b)nxAddStreak(name,b);
 }
 async function nxRestore(id,n){
  const now=new Date(),month=now.getFullYear()*12+now.getMonth();
@@ -5524,7 +5542,7 @@ renderChats=function(){
   const id=item.getAttribute('onclick')?.match(/openDm\('([^']+)'/)?.[1];
   const name=item.querySelector('.chat-title>span');
   if(!name||name.querySelector('.nx-streak'))return;
-  const b=nxBadge(id);if(b)name.appendChild(b);
+  const b=nxBadge(id);if(b)nxAddStreak(name,b);
  });
 };
 const nxRefreshBeforeStreak=refreshDms;
@@ -5848,12 +5866,24 @@ openSubs=async function(){
  const {data:pay,error}=await sb.rpc('vip_pay_info'),t=nxTier(),perks=nxPerks();
  const owner=data.role==='owner';
  openPanel('Subscription',L('Berlaku 30 hari','Valid for 30 days'),
-  NX_TIERS.map(([name,,hex],i)=>'<div class="vip'+(i<t?' on':'')+'"><b style="color:'+hex+'">👑 '+name+' · '+NX_PRICES[i]+(i<t?' ✓':'')+'</b><small>'+perks[i].map(x=>'• '+x).join('<br>')+'</small></div>').join('')
-  +'<p class="vip-f"><b>'+L('Cara bayar','How to pay')+'</b><br>1. '+L('Transfer sesuai harga paket ke:','Transfer the plan price to:')+'<br><b style="white-space:pre-wrap">'+escapeHtml(pay||L('Nomor pembayaran belum diisi owner','The owner has not added payment details yet'))+'</b><br>2. '+L('Kirim bukti transfer dan username kamu (@) ke owner lewat chat.','Send the receipt and your @username to the owner by chat.')+'<br>3. '+L('VIP aktif setelah owner mengecek.','VIP turns on after the owner checks it.')+'</p>'
-  +(owner?'<p class="vip-f"><b>Owner</b></p><textarea id="payInfo" maxlength="300" placeholder="DANA / GoPay 08xx a.n. ...">'+escapeHtml(pay||'')+'</textarea><button class="vip on" onclick="nxSavePay()">'+L('Simpan nomor pembayaran','Save payment details')+'</button><input id="vipUser" placeholder="username"><select id="vipTier">'+NX_TIERS.map((x,i)=>'<option value="'+(i+1)+'">'+x[0]+'</option>').join('')+'<option value="0">'+L('Cabut VIP','Remove VIP')+'</option></select><button class="vip on" onclick="nxGive()">'+L('Terapkan VIP','Apply VIP')+'</button>':''));
+  NX_TIERS.map(([name,,hex],i)=>'<div class="vip nx-plan'+(i===1?' best':'')+'"><div class="nx-plan-top"><b style="color:'+hex+'">👑 '+name+'</b><b>'+NX_PRICES[i]+'</b></div><small>'+perks[i].map(x=>'• '+x).join('<br>')+'</small>'+nxBuyButton(i+1,name)+'</div>').join('')
+  +'<p class="vip-f"><b>'+L('Cara bayar','How to pay')+'</b><br>1. '+L('Transfer sesuai harga paket ke:','Transfer the plan price to:')+'<br>'+nxPayList(pay)+'<br>2. '+L('Kirim bukti transfer dan username kamu (@) ke owner lewat chat.','Send the receipt and your @username to the owner by chat.')+'<br>3. '+L('VIP aktif setelah owner mengecek.','VIP turns on after the owner checks it.')+'</p>'
+  +(owner?'<p class="vip-f"><b>Owner</b></p>'+NX_BANKS.map(b=>'<label class="vip-f">'+b+'<input id="pay'+b+'" maxlength="80" placeholder="'+(b==='BCA'?L('No. rekening a.n. nama','Account number and name'):L('No. HP a.n. nama','Phone number and name'))+'" value="'+escapeHtml(nxPayMap(pay)[b]||'')+'"></label>').join('')+'<button class="vip on" onclick="nxSavePay()">'+L('Simpan nomor pembayaran','Save payment details')+'</button><input id="vipUser" placeholder="username"><select id="vipTier">'+NX_TIERS.map((x,i)=>'<option value="'+(i+1)+'">'+x[0]+'</option>').join('')+'<option value="0">'+L('Cabut VIP','Remove VIP')+'</option></select><button class="vip on" onclick="nxGive()">'+L('Terapkan VIP','Apply VIP')+'</button>':''));
 };
+const NX_BANKS=['GoPay','DANA','BCA'];
+const nxPayMap=t=>Object.fromEntries(String(t||'').split('\n').map(l=>{const i=l.indexOf(': ');return[l.slice(0,i),l.slice(i+2)]}));
+function nxPayList(t){
+ const m=nxPayMap(t),rows=NX_BANKS.filter(b=>m[b]).map(b=>'<button class="vip" onclick="nxCopyPay(this)" data-n="'+escapeHtml((m[b].match(/[\d][\d -]{5,}/)||[m[b]])[0].replace(/[ -]/g,''))+'"><b>'+b+'</b><small>'+escapeHtml(m[b])+' · '+L('ketuk untuk salin','tap to copy')+'</small></button>');
+ return rows.join('')||'<b>'+L('Nomor pembayaran belum diisi owner','The owner has not added payment details yet')+'</b>';
+}
+function nxCopyPay(el){navigator.clipboard.writeText(el.dataset.n);toast(L('Nomor disalin','Number copied'))}
+function nxBuyButton(tier,name){
+ const paid=data.premium?3:nxSrv.user===me&&Date.now()<nxSrv.until?nxSrv.tier:0;
+ if(data.premium||tier<paid)return '<span class="nx-have">✓ '+L('Sudah kamu punya','You already have this')+'</span>';
+ return '<button class="nx-buy" onclick="nxBuy('+tier+',this)">'+(tier===paid?L('Perpanjang ','Renew '):L('Beli ','Buy '))+name.replace(' VIP','')+'</button>';
+}
 async function nxSavePay(){
- const {error}=await sb.rpc('owner_set_pay_info',{p_text:$('payInfo').value.trim()});
+ const {error}=await sb.rpc('owner_set_pay_info',{p_text:NX_BANKS.map(b=>[b,$('pay'+b).value.trim()]).filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')});
  toast(error?L('Gagal: ','Failed: ')+error.message:L('Tersimpan','Saved'));
 }
 async function nxGive(){
@@ -5918,5 +5948,24 @@ openSubsSetting=function(){
 };
 setInterval(vipStyle,5000);
 </script>
+<style>#dm .nx-head .dm-name>b:has(.nx-nm){display:flex;align-items:center}#dm .nx-head .nx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}.nx-streak{flex:none;animation:none}</style>
+<script>
+/* Beli langsung: VIP aktif otomatis setelah Midtrans mengonfirmasi */
+async function nxBuy(tier,button){
+ button.disabled=true;
+ const {data:r,error}=await sb.functions.invoke('bayar',{body:{tier}});
+ if(error||!r?.url){button.disabled=false;toast(L('Pembayaran otomatis belum siap','Automatic payment isn’t ready yet'));return}
+ location.assign(r.url);
+}
+</script>
+<style>
+.nx-plan{display:block;width:100%;box-sizing:border-box;text-align:left;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:16px}
+.nx-plan.best{border:2px solid #8b5cf6}
+.nx-plan-top{display:flex;justify-content:space-between;gap:8px}
+.nx-plan>small{display:block;margin:8px 0 12px;color:var(--muted)}
+#modalFields .nx-buy{width:100%;height:44px;margin:0;border:1px solid var(--line);border-radius:12px;background:#8b5cf629;color:inherit;font-weight:700}
+#modalFields .nx-plan.best .nx-buy{background:#8b5cf6;color:#fff}
+.nx-have{display:block;text-align:center;font-size:13px;color:var(--muted)}
+</style>
 </body>
 </html>
