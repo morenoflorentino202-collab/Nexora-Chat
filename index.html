@@ -5452,5 +5452,146 @@ async function cpSuspend(i){
  usersPage();
 }
 </script>
+<style>
+.nx-streak{margin-left:5px;font-size:.85em;font-weight:800;color:#fb923c;white-space:nowrap}
+.nx-streak.wait{color:#9292b0;filter:grayscale(1)}
+</style>
+<script>
+/* STREAK CHAT HARIAN: ala TikTok: muncul setelah 3 hari, pudar, lalu bisa dipulihkan dalam 48 jam */
+let nxStreak={},nxStreakAt=0,nxStreakUser=null;
+const nxDay=v=>{const d=new Date(v);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const NX_RESTORE='🔥 Streak dipulihkan';
+function nxCount(rows,uid,now){
+ const map={},out={},today=nxDay(now);
+ for(const m of rows){
+  const mine=m.sender===uid,other=mine?m.recipient:m.sender,day=nxDay(m.created_at);
+  const days=map[other]||(map[other]={}),x=days[day]||(days[day]={who:0,fix:false});
+  x.who|=mine?1:2;if(m.body===NX_RESTORE)x.fix=true;
+ }
+ for(const id in map){
+  let n=0,last=0;
+  for(const d of Object.keys(map[id]).map(Number).sort((a,b)=>a-b)){
+   const x=map[id][d];
+   if(x.fix&&n>=3&&d-last>=3&&d-last<=4)last=d-1;
+   if(x.who===3&&d!==last){n=n&&d-last<=2?n+1:1;last=d}
+  }
+  const gap=today-last;
+  if(n>=3&&gap<=4)out[id]={n,state:gap<2?'on':gap===2?'fade':'lost'};
+ }
+ return out;
+}
+async function nxLoadStreak(){
+ if(!me)return;
+ if(nxStreakUser!==me){nxStreak={};nxStreakAt=0;nxStreakUser=me}
+ if(Date.now()-nxStreakAt<30000)return;
+ nxStreakAt=Date.now();
+ const uid=me,rows=[];
+ for(let i=0;i<5;i++){
+  const {data:r,error}=await sb.from('messages').select('sender,recipient,body,created_at').or('sender.eq.'+uid+',recipient.eq.'+uid).order('created_at',{ascending:false}).range(i*1000,i*1000+999);
+  if(error)return;
+  rows.push(...r);
+  if(r.length<1000)break;
+ }
+ if(uid!==me)return;
+ nxStreak=nxCount(rows,uid,Date.now());
+ renderChats();
+}
+async function nxRestore(id,n){
+ const now=new Date(),month=now.getFullYear()*12+now.getMonth();
+ const {data:r,error}=await sb.from('messages').select('created_at').eq('sender',me).eq('body',NX_RESTORE).order('created_at',{ascending:false}).limit(3);
+ if(error){toast('Gagal: '+error.message);return}
+ const used=r.filter(x=>{const d=new Date(x.created_at);return d.getFullYear()*12+d.getMonth()===month}).length;
+ if(used>=3){toast(L('Jatah pulihkan bulan ini sudah habis','No restores left this month'));return}
+ if(!confirm(L('Pulihkan streak '+n+' hari? Sisa jatah: '+(3-used),'Restore your '+n+'-day streak? Restores left: '+(3-used))))return;
+ const res=await sb.from('messages').insert({recipient:id,body:NX_RESTORE});
+ if(res.error){toast('Gagal: '+res.error.message);return}
+ nxStreakAt=0;await refreshDms();
+}
+const nxRenderBeforeStreak=renderChats;
+renderChats=function(){
+ nxRenderBeforeStreak();
+ if(nxStreakUser!==me)return;
+ document.querySelectorAll('#chatList .chat-item,#mobileChatItems .chat-item').forEach(item=>{
+  const id=item.getAttribute('onclick')?.match(/openDm\('([^']+)'/)?.[1],s=nxStreak[id];
+  const name=item.querySelector('.chat-title>span');
+  if(!s||!name||name.querySelector('.nx-streak'))return;
+  const b=document.createElement('span');
+  b.className='nx-streak'+(s.state==='on'?'':' wait');
+  b.textContent=s.state==='lost'?'💔'+s.n+' '+L('Pulihkan','Restore'):'🔥'+s.n;
+  if(s.state==='lost')b.onclick=e=>{e.stopPropagation();nxRestore(id,s.n)};
+  name.appendChild(b);
+ });
+};
+const nxRefreshBeforeStreak=refreshDms;
+refreshDms=async function(){await nxRefreshBeforeStreak();nxLoadStreak().catch(()=>{})};
+setInterval(()=>nxLoadStreak().catch(()=>{}),60000);
+</script>
+<style>
+#draw{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:#101020;color:#f7f5ff;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+#draw header,#draw footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0}
+#draw .box{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+#draw canvas{width:min(100cqw,75cqh);aspect-ratio:3/4;background:#fff;border-radius:16px;touch-action:none}
+#draw .ink{width:32px;height:32px;border-radius:50%;border:2px solid transparent}
+#draw .ink[aria-pressed=true]{border-color:#fff;transform:scale(1.15)}
+</style>
+<script>
+/* GAMBAR BARENG: langsung lewat Supabase Realtime, tidak disimpan */
+let drawCh=null,drawLines=[],drawColor='#111126';
+function openDraw(){
+ if(!peer)return;
+ closeDraw();
+ const to=peer.id,v=document.createElement('div');v.id='draw';
+ const inks=['#111126','#ef4444','#f59e0b','#10b981','#3b82f6','#a855f7','#ffffff'];
+ v.innerHTML='<header><button class="action-btn" data-a="close">←</button><strong id="drawState">Menyambungkan...</strong><button class="action-btn primary" data-a="invite">Ajak</button></header><div class="box"><canvas width="900" height="1200"></canvas></div><footer>'+
+  inks.map((c,i)=>'<button class="ink" data-c="'+c+'" style="background:'+c+'" aria-label="'+(c==='#ffffff'?'Penghapus':'Warna '+(i+1))+'" aria-pressed="'+(c===drawColor)+'"></button>').join('')+'<button class="action-btn" data-a="clear">Hapus semua</button></footer>';
+ v.querySelector('footer').style.flexWrap='wrap';
+ document.body.appendChild(v);
+ const cv=v.querySelector('canvas'),g=cv.getContext('2d');
+ const paint=l=>{
+  g.strokeStyle=g.fillStyle=l.c;g.lineWidth=l.c==='#ffffff'?44:8;g.lineCap=g.lineJoin='round';
+  g.beginPath();l.p.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));
+  if(l.p.length===1){g.arc(l.p[0][0],l.p[0][1],g.lineWidth/2,0,7);g.fill()}else g.stroke();
+ };
+ const redraw=()=>{g.clearRect(0,0,900,1200);drawLines.forEach(paint)};
+ const add=l=>{const old=drawLines.find(x=>x.id===l.id);if(old)old.p.push(...l.p);else drawLines.push({id:l.id,c:l.c,p:[...l.p]});redraw()};
+ const send=(event,payload)=>drawCh?.send({type:'broadcast',event,payload:payload||{}});
+ drawLines=[];
+ drawCh=sb.channel('nx-draw:'+[me,to].sort().join(':'))
+  .on('broadcast',{event:'line'},({payload})=>add(payload))
+  .on('broadcast',{event:'clear'},()=>{drawLines=[];redraw()})
+  .on('broadcast',{event:'hello'},()=>{$('drawState').textContent='Teman bergabung';drawLines.forEach(l=>send('full',l))})
+  .on('broadcast',{event:'full'},({payload})=>{const i=drawLines.findIndex(x=>x.id===payload.id);if(i<0)drawLines.push(payload);else if(payload.p.length>drawLines[i].p.length)drawLines[i]=payload;$('drawState').textContent='Teman bergabung';redraw()})
+  .subscribe(s=>{if(s==='SUBSCRIBED'){$('drawState').textContent='Gambar bareng';send('hello')}});
+ let line=null,queue=[],timer=0;
+ const flush=()=>{clearTimeout(timer);timer=0;if(line&&queue.length)send('line',{id:line.id,c:line.c,p:queue});queue=[]};
+ const at=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*900/r.width),Math.round((e.clientY-r.top)*1200/r.height)]};
+ const put=p=>{add({id:line.id,c:line.c,p:[p]});queue.push(p);if(!timer)timer=setTimeout(flush,100)};
+ cv.onpointerdown=e=>{if(line)return;cv.setPointerCapture(e.pointerId);line={id:me+Date.now(),c:drawColor,pointer:e.pointerId};put(at(e))};
+ cv.onpointermove=e=>{if(line?.pointer===e.pointerId)put(at(e))};
+ cv.onpointerup=cv.onpointercancel=e=>{if(line?.pointer===e.pointerId){flush();line=null}};
+ v.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c){drawColor=b.dataset.c;v.querySelectorAll('.ink').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  if(b.dataset.a==='close')closeDraw();
+  if(b.dataset.a==='clear'&&confirm('Hapus gambar untuk berdua?')){drawLines=[];redraw();send('clear')}
+  if(b.dataset.a==='invite'){
+   b.disabled=true;
+   const {error}=await sb.from('messages').insert({recipient:to,body:'🎨 Ayo gambar bareng! Buka chat ini lalu tekan tombol 🎨'});
+   toast(error?'Gagal: '+error.message:'Ajakan terkirim');b.disabled=!error;
+  }
+ };
+}
+function closeDraw(){if(drawCh){sb.removeChannel(drawCh);drawCh=null}$('draw')?.remove()}
+const nxShowBeforeDraw=showDm;
+showDm=function(p){
+ nxShowBeforeDraw(p);
+ const menu=document.querySelector('#dm .pv-head [aria-label="Menu"]');
+ if(!menu)return;
+ const b=document.createElement('button');b.textContent='🎨';b.setAttribute('aria-label','Gambar bareng');b.onclick=openDraw;
+ menu.before(b);
+};
+const nxCloseBeforeDraw=closeDm;
+closeDm=function(){closeDraw();nxCloseBeforeDraw()};
+</script>
 </body>
 </html>
