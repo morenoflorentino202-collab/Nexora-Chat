@@ -5335,6 +5335,8 @@ function nxPaint(){
    if((text===name||text.startsWith(name+' · '))&&!p.closest('script,style,textarea,select'))want.set(p,t);
   }
  }
+ // satu nama satu mahkota: kalau elemen induknya sudah diwarnai, anaknya dilewati
+ want.forEach((t,e)=>{for(let up=e.parentElement;up;up=up.parentElement)if(want.has(up)){want.delete(e);break}});
  document.querySelectorAll('.nx-me').forEach(e=>{if(!want.has(e)){e.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4');e.style.animationDelay=''}});
  want.forEach((tier,e)=>{
   if(e.classList.contains('nx-me')&&e.classList.contains('nx-t'+tier))return;
@@ -6058,7 +6060,16 @@ function mazePlay(){
 function race(level,seed){
  const mine=net,V=LEVELS[level],{w,h}=V,cell=build(w,h,rng(seed)),dist=distances(cell,w),goal=w*h-1,full=dist[0];
  const pos=net.ids.map(()=>0),result={},pct=net.ids.map(()=>0);
- let steps=0,sentAt=0,sendWait=0,over=false,raf=0,holdT=0,holdI=0,shown=-1;
+ let steps=0,sentAt=0,sendWait=0,over=false,raf=0,shown='',held=null,queued=null,prev=0,timeAt=0,rankAt=0,dirty=false;
+ /* posisi tampilan tiap bola: meluncur dari sel ke sel, mengikuti lorong */
+ const ball=net.ids.map(()=>({x:0,y:0,cell:0,path:[]}));
+ const walls=document.createElement('canvas');
+ const route=(from,to)=>{ // labirin ini hanya punya satu jalan antar dua sel
+  const back=new Map([[to,to]]),q=[to];
+  for(let k=0;k<q.length&&!back.has(from);k++){const at=q[k];DIR.forEach(d=>{if(cell[at]&d[2]){const n=at+d[0]+d[1]*w;if(!back.has(n)){back.set(n,at);q.push(n)}}})}
+  const path=[];for(let at=from;at!==to;){at=back.get(at);path.push(at)}return path;
+ };
+ const follow=(i,to)=>{const b=ball[i];b.path.push(...route(b.path.length?b.path[b.path.length-1]:b.cell,to))};
  const startAt=performance.now()+3000;
  const body=screen();
  body.innerHTML='<div class="mz"><div class="mz-stage"><canvas></canvas><div class="mz-count">3</div></div><div class="mz-bottom">'
@@ -6074,30 +6085,55 @@ function race(level,seed){
   const html=order().map(i=>{const p=person(i);return '<div class="mz-row" style="--c:'+COL[i]+'">'+face(p,i)+'<div>'+nameTag(p)+'<small>'+status(i)+(wins[net.ids[i]]?' · 🏆'+wins[net.ids[i]]:'')+'</small></div></div>'}).join('');
   if(html!==lastRank){lastRank=html;rankEl.innerHTML=html}
  }
- function draw(){
-  const ratio=Math.min(3,window.devicePixelRatio||1),W=stage.clientWidth,H=stage.clientHeight;
-  if(!W||!H)return;
-  if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)}
-  const g=canvas.getContext('2d');g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
-  const s=Math.min((W-4)/w,(H-4)/h),ox=(W-s*w)/2,oy=(H-s*h)/2;
-  g.fillStyle='#14122b';g.fillRect(ox,oy,s*w,s*h);
-  g.fillStyle='#22c55e';g.fillRect(ox+(w-1)*s+s*.12,oy+(h-1)*s+s*.12,s*.76,s*.76);
-  g.strokeStyle='#c4b5fd';g.lineWidth=Math.max(1.2,s*.12);g.lineCap='round';g.beginPath();
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const c=cell[y*w+x],l=ox+x*s,t=oy+y*s;
-   if(!(c&1)){g.moveTo(l,t);g.lineTo(l+s,t)}
-   if(!(c&8)){g.moveTo(l,t);g.lineTo(l,t+s)}
-   if(x===w-1){g.moveTo(l+s,t);g.lineTo(l+s,t+s)}
-   if(y===h-1){g.moveTo(l,t+s);g.lineTo(l+s,t+s)}
+ function layout(){
+  const ratio=Math.min(2,window.devicePixelRatio||1),W=stage.clientWidth,H=stage.clientHeight;
+  if(!W||!H)return null;
+  const s=Math.min((W-4)/w,(H-4)/h),key=W+'x'+H;
+  const L2={ratio,W,H,s,ox:(W-s*w)/2,oy:(H-s*h)/2};
+  if(key!==shown){ // dinding digambar sekali saja, bukan tiap frame
+   shown=key;canvas.width=walls.width=Math.round(W*ratio);canvas.height=walls.height=Math.round(H*ratio);
+   const g=walls.getContext('2d'),{ox,oy}=L2;g.setTransform(ratio,0,0,ratio,0,0);
+   g.fillStyle='#14122b';g.fillRect(ox,oy,s*w,s*h);
+   g.fillStyle='#22c55e';g.fillRect(ox+(w-1)*s+s*.12,oy+(h-1)*s+s*.12,s*.76,s*.76);
+   g.strokeStyle='#c4b5fd';g.lineWidth=Math.max(1.2,s*.12);g.lineCap='round';g.beginPath();
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const c=cell[y*w+x],l=ox+x*s,t=oy+y*s;
+    if(!(c&1)){g.moveTo(l,t);g.lineTo(l+s,t)}
+    if(!(c&8)){g.moveTo(l,t);g.lineTo(l,t+s)}
+    if(x===w-1){g.moveTo(l+s,t);g.lineTo(l+s,t+s)}
+    if(y===h-1){g.moveTo(l,t+s);g.lineTo(l+s,t+s)}
+   }
+   g.stroke();
   }
-  g.stroke();
+  return L2;
+ }
+ function draw(){
+  const v=layout();if(!v)return;
+  const {ratio,W,H,s,ox,oy}=v,g=canvas.getContext('2d');
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.drawImage(walls,0,0);g.setTransform(ratio,0,0,ratio,0,0);
   // pemain lain dulu, diri sendiri paling atas
-  net.ids.map((_,i)=>i).sort(i=>i===net.no?1:-1).forEach(i=>{
-   const x=ox+(pos[i]%w+.5)*s,y=oy+((pos[i]/w|0)+.5)*s,me2=i===net.no;
+  net.ids.map((_,i)=>i).sort((a,b)=>(a===net.no)-(b===net.no)).forEach(i=>{
+   const x=ox+(ball[i].x+.5)*s,y=oy+(ball[i].y+.5)*s,me2=i===net.no;
    g.globalAlpha=me2?1:.75;g.fillStyle=COL[i];g.beginPath();g.arc(x,y,s*(me2?.36:.28),0,7);g.fill();
    if(me2){g.strokeStyle='#fff';g.lineWidth=Math.max(1,s*.09);g.stroke()}
   });
   g.globalAlpha=1;
+ }
+ function glide(dt){
+  ball.forEach((b,i)=>{
+   // sel per milidetik; pemain lain dipercepat kalau tertinggal
+   let go=dt*(i===net.no?1/95:Math.max(1/110,b.path.length/250));
+   while(go>0){
+    if(!b.path.length){
+     if(i!==net.no)break;
+     const next=held??queued;queued=null;
+     if(next===null||!move(next))break;
+    }
+    const to=b.path[0],tx=to%w,ty=to/w|0,left=Math.abs(tx-b.x)+Math.abs(ty-b.y);
+    if(go<left){b.x+=Math.sign(tx-b.x)*go;b.y+=Math.sign(ty-b.y)*go;break}
+    go-=left;b.x=tx;b.y=ty;b.cell=to;b.path.shift();
+   }
+  });
  }
  function finishMe(ms){
   if(result[net.no]||over)return;
@@ -6109,22 +6145,26 @@ function race(level,seed){
   sentAt=performance.now();send('mzpos',{no:net.no,at:pos[net.no],pct:pct[net.no]});
  }
  function move(i){
-  if(net!==mine||over||result[net.no]||performance.now()<startAt)return;
-  const at=pos[net.no],d=DIR[i];if(!(cell[at]&d[2]))return;
-  const to=at+d[0]+d[1]*w;pos[net.no]=to;steps++;
+  if(net!==mine||over||result[net.no]||performance.now()<startAt)return false;
+  const at=pos[net.no],d=DIR[i];if(!(cell[at]&d[2]))return false;
+  const to=at+d[0]+d[1]*w;pos[net.no]=to;steps++;follow(net.no,to);
   pct[net.no]=Math.max(pct[net.no],Math.max(0,Math.round((1-dist[to]/full)*100)));
-  sendPos();draw();ranking();
-  if(to===goal){navigator.vibrate?.(120);finishMe(Math.round(performance.now()-startAt))}
+  sendPos();dirty=true;
+  if(to===goal){held=queued=null;navigator.vibrate?.(120);finishMe(Math.round(performance.now()-startAt))}
+  return true;
  }
- function stopHold(){clearTimeout(holdT);clearInterval(holdI)}
- function hold(i){stopHold();move(i);holdT=setTimeout(()=>holdI=setInterval(()=>move(i),110),220)}
+ // ketukan saat bola masih meluncur disimpan untuk langkah berikutnya
+ const press=i=>{if(ball[net.no].path.length)queued=i;else move(i)};
+ function stopHold(){held=null}
+ function hold(i){press(i);held=i}
  body.querySelectorAll('[data-d]').forEach(b=>{
   const i=Number(b.dataset.d);
-  b.onpointerdown=e=>{e.preventDefault();hold(i)};
-  b.onpointerup=b.onpointercancel=b.onpointerleave=stopHold;
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);hold(i)};
+  b.onpointerup=b.onpointercancel=()=>{if(held===i)held=null};
   b.oncontextmenu=e=>e.preventDefault();
  });
- const key=e=>{const i=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(i>=0){e.preventDefault();move(i)}};
+ const key=e=>{const i=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(i>=0){e.preventDefault();if(!e.repeat)hold(i)}};
+ const keyUp=()=>stopHold();document.addEventListener('keyup',keyUp);
  document.addEventListener('keydown',key);
  body.querySelector('.mz-quit').onclick=()=>finishMe(null);
 
@@ -6154,12 +6194,12 @@ function race(level,seed){
 
  net.on=(t,d)=>{
   if(!(d.no>=0&&d.no<net.ids.length))return;
-  if(t==='mzpos'){if(d.no!==net.no&&d.at>=0&&d.at<cell.length){pos[d.no]=d.at|0;pct[d.no]=Math.min(100,Number(d.pct)||0);draw();ranking()}}
+  if(t==='mzpos'){if(d.no!==net.no&&d.at>=0&&d.at<cell.length){pos[d.no]=d.at|0;follow(d.no,pos[d.no]);pct[d.no]=Math.min(100,Number(d.pct)||0);dirty=true}}
   else if(t==='mzdone'&&!result[d.no]&&!over){
    result[d.no]={ms:d.ms===null?null:Number(d.ms),steps:Number(d.steps)||0};
    pct[d.no]=d.ms===null?Math.min(100,Number(d.pct)||0):100;
-   if(d.ms!==null)pos[d.no]=goal;
-   draw();ranking();
+   if(d.ms!==null){pos[d.no]=goal;follow(d.no,goal)}
+   ranking();
    if(Object.keys(result).length===net.ids.length)end();
   }
  };
@@ -6171,15 +6211,16 @@ function race(level,seed){
   if(count.textContent!==label)count.textContent=label;
   if(!over){
    const mineMs=result[net.no]?.ms;
-   timeEl.textContent=clock(mineMs??Math.min(run,V.limit*1000));
+   // teks jam & peringkat tidak ditulis tiap frame supaya gerak bola tidak tersendat
+   if(now-timeAt>100){timeAt=now;const text=clock(mineMs??Math.min(run,V.limit*1000));if(timeEl.textContent!==text)timeEl.textContent=text}
+   if(dirty&&now-rankAt>400){rankAt=now;dirty=false;ranking()}
    if(run>V.limit*1000&&!result[net.no])finishMe(null);
    if(run>V.limit*1000+4000)end(); // ada pemain yang terputus
   }
-  const size=stage.clientWidth*10000+stage.clientHeight;
-  if(size!==shown){shown=size;draw()}
+  glide(prev?Math.min(50,now-prev):16);prev=now;draw();
   raf=requestAnimationFrame(frame);
  }
- stopGame=()=>{cancelAnimationFrame(raf);stopHold();clearTimeout(sendWait);document.removeEventListener('keydown',key)};
+ stopGame=()=>{cancelAnimationFrame(raf);stopHold();clearTimeout(sendWait);document.removeEventListener('keydown',key);document.removeEventListener('keyup',keyUp)};
  ranking();draw();raf=requestAnimationFrame(frame);
 }
 
@@ -6232,6 +6273,21 @@ const sub=document.querySelector('#hub .gc-head small');if(sub)sub.textContent=L
 #hub button.gc-top>strong{font-size:20px;margin:2px 0}
 #hub button.gc-top>small{position:static;justify-self:start;max-width:none;margin-top:8px}
 #hub .gc-plays{display:block;margin-top:4px;font-size:11px;font-weight:700;color:#fff}
+#hub button>.gc-no{position:absolute;top:10px;right:10px;padding:3px 10px;border-radius:12px;background:#0008;color:#fff;font:800 16px Outfit,sans-serif}
+#hub button>.gc-no.n1{background:#fbbf24;color:#2b1d00;font-size:22px}
+#hub button>.gc-no.n2{background:#e2e8f0;color:#1e293b}
+#hub button>.gc-no.n3{background:#f0a868;color:#3b1d06}
+#hub button.gc-top{box-shadow:0 0 0 2px #ff7a18,0 0 22px #ff5a00aa;animation:gcGlow 1s ease-in-out infinite alternate}
+#hub button.gc-top>.gc-fire{position:absolute;inset:0;grid-column:auto;pointer-events:none;overflow:hidden;z-index:0}
+#hub button.gc-top>:not(.gc-fire):not(.gc-no){position:relative;inset:auto;z-index:1}
+#hub button.gc-top>.gc-no{z-index:2}
+.gc-fire b{position:absolute;bottom:-16px;width:13%;border-radius:50% 50% 45% 45%/70% 70% 30% 30%;background:radial-gradient(ellipse at 50% 85%,#fff3a0 0,#ffb300 28%,#ff4d00 55%,transparent 72%);mix-blend-mode:screen;transform-origin:50% 100%;animation:gcFlame .7s ease-in-out infinite alternate}
+.gc-fire u{position:absolute;bottom:8px;width:4px;height:4px;border-radius:50%;background:#ffd166;box-shadow:0 0 6px 2px #ff6a00;animation:gcSpark 1.6s linear infinite}
+@keyframes gcFlame{0%{transform:scale(1,.75) skewX(-7deg);opacity:.75}100%{transform:scale(.85,1.3) skewX(7deg);opacity:1}}
+@keyframes gcSpark{to{transform:translate(10px,-105px) scale(.2);opacity:0}}
+@keyframes gcGlow{to{box-shadow:0 0 0 3px #ffc300,0 0 34px #ff3d00}}
+body:has(#arena) .gc-fire{display:none}
+@media (prefers-reduced-motion:reduce){#hub button.gc-top,.gc-fire b,.gc-fire u{animation:none}}
 </style>
 <script>
 /* Peringkat game paling sering dimainkan (dihitung di HP ini) */
@@ -6252,8 +6308,11 @@ function render(){
   const count=total(b.dataset.game);
   b.querySelector('.gc-plays')?.remove();
   b.classList.toggle('gc-top',n===0);
-  const medal=count&&n<3?['🥇','🥈','🥉'][n]+' ':'';
-  b.querySelector('strong').insertAdjacentHTML('afterend','<span class="gc-plays">'+medal+(count?count+L('× dimainkan','× played'):L('Belum dimainkan','Not played yet'))+'</span>');
+  b.querySelector('.gc-no')?.remove();
+  b.insertAdjacentHTML('beforeend','<span class="gc-no n'+(n+1)+'">'+(n?'':'🔥 ')+'#'+(n+1)+'</span>');
+  b.querySelector('.gc-fire')?.remove();
+  if(!n)b.insertAdjacentHTML('beforeend','<span class="gc-fire" aria-hidden="true">'+Array.from({length:14},(_,k)=>'<b style="left:'+(k*7.4-3)+'%;animation-delay:-'+(k*37%100)/100+'s;height:'+(34+k*23%30)+'px"></b>').join('')+Array.from({length:8},(_,k)=>'<u style="left:'+(6+k*12)+'%;animation-delay:-'+(k*53%160)/100+'s"></u>').join('')+'</span>');
+  b.querySelector('strong').insertAdjacentHTML('afterend','<span class="gc-plays">'+(count?count+L('× dimainkan','× played'):L('Belum dimainkan','Not played yet'))+'</span>');
   hub.appendChild(b);
  });
  head.innerHTML='⭐ Recommend Games<small>'+(total(list[0].dataset.game)?L('Juara 1 paling sering dimainkan','Your most played'):L('Coba game terbaru','Try the newest game'))+'</small>';
