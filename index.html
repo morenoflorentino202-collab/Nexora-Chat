@@ -3322,7 +3322,7 @@ function flappy(n){
    if(!p.go)g.fillText(L('Ketuk untuk terbang','Tap to fly'),w/2,h*.7);
    if(p.dead)g.fillText(P.every(x=>x.dead)?L('Ketuk untuk ulang','Tap to restart'):L('Jatuh!','Crashed!'),w/2,h/2);
   }
-  if(hook)hook.report(P[0].score,P[0].dead);
+  if(hook)hook.report(P[0].score,P[0].dead);else showBack(P.every(x=>x.dead));
   raf=requestAnimationFrame(frame);
  }
  start();raf=requestAnimationFrame(frame);stopGame=()=>cancelAnimationFrame(raf);
@@ -3351,7 +3351,7 @@ function math(n){
  }
  round('');stopGame=()=>clearTimeout(timer);
 }
-function win(ps,i,again){ps.forEach((el,k)=>{el.innerHTML='<b>'+(k===i?'🏆 '+L('Menang!','Winner!'):L('Kalah','Lost'))+'</b><button>'+L('Main lagi','Again')+'</button>';el.querySelector('button').onclick=again})}
+function win(ps,i,again){ps.forEach((el,k)=>{el.innerHTML='<b>'+(k===i?'🏆 '+L('Menang!','Winner!'):L('Kalah','Lost'))+'</b><button>'+L('Main lagi','Again')+'</button><button>← Back</button>';const [a,b]=el.querySelectorAll('button');a.onclick=again;b.onclick=()=>closeArena()})}
 /* 3. Refleks: ketuk saat hijau */
 function reflex(n){
  const body=arena(L('Adu Refleks','Reflex Duel'),n),ps=panels(body,n),score=ps.map(()=>0);let timer,green=false,done=false;
@@ -3378,7 +3378,7 @@ function memo(n){
   b.textContent=cards[i];open.push(i);
   if(open.length<2)return;
   const [x,y]=open;
-  if(cards[x]===cards[y]){score[turn]++;open=[];info(btns.every(k=>k.textContent))}
+  if(cards[x]===cards[y]){score[turn]++;open=[];info(btns.every(k=>k.textContent));showBack(btns.every(k=>k.textContent))}
   else timer=setTimeout(()=>{btns[x].textContent=btns[y].textContent='';open=[];turn=(turn+1)%n;info()},800);
  });
  info();stopGame=()=>clearTimeout(timer);
@@ -3389,7 +3389,7 @@ function snake(){
  c.width=c.height=Math.min(body.clientWidth,body.clientHeight)-16;
  const g=c.getContext('2d'),s=c.width/N;let seq=0,tail,dir,next,food,timer,dead;
  const spot=()=>{let p;do p=[(hook?hook.rand(seq++):Math.random())*N|0,(hook?hook.rand(seq++):Math.random())*N|0];while(tail.some(t=>t[0]===p[0]&&t[1]===p[1]));return p};
- function start(){tail=[[8,8],[7,8]];dir=next=[1,0];dead=false;food=spot();clearInterval(timer);timer=setInterval(step,150)}
+ function start(){showBack(false);tail=[[8,8],[7,8]];dir=next=[1,0];dead=false;food=spot();clearInterval(timer);timer=setInterval(step,150)}
  function step(){
   dir=next;const h=[tail[0][0]+dir[0],tail[0][1]+dir[1]];
   if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||tail.some(t=>t[0]===h[0]&&t[1]===h[1])){dead=true;clearInterval(timer)}
@@ -3398,7 +3398,7 @@ function snake(){
   g.fillStyle='#f472b6';g.fillRect(food[0]*s+2,food[1]*s+2,s-4,s-4);
   g.fillStyle='#a78bfa';tail.forEach(t=>g.fillRect(t[0]*s+1,t[1]*s+1,s-2,s-2));
   g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='left';g.fillText(L('Skor ','Score ')+(tail.length-2),8,20);
-  if(hook)hook.report(tail.length-2,dead);
+  if(hook)hook.report(tail.length-2,dead);else showBack(dead);
   if(dead&&!hook){g.textAlign='center';g.fillText(L('Ketuk untuk ulang','Tap to restart'),c.width/2,c.width/2)}
  }
  let from;
@@ -6189,7 +6189,7 @@ function race(level,seed){
    else extra.push(L('Tidak selesai','Did not finish')+' · '+pct[i]+'%');
    if(wins[net.ids[i]])extra.push('🏆 '+wins[net.ids[i]]+'×');
    return '<div class="mz-res"><b>'+(ok?MEDAL[n]:'–')+'</b>'+face(p,i)+'<div>'+nameTag(p)+'<small>'+extra.join(' · ')+'</small></div><strong>'+(ok?clock(r.ms):'DNF')+'</strong></div>';
-  }).join('')+(record?'<div class="mz-note">'+record+'</div>':'')+'<button id="netAgain" onclick="voteAgain()">'+L('Main lagi','Play again')+' (0/'+net.ids.length+')</button></div></div>');
+  }).join('')+(record?'<div class="mz-note">'+record+'</div>':'')+'<button id="netAgain" onclick="voteAgain()">'+L('Main lagi','Play again')+' (0/'+net.ids.length+')</button>'+BACK+'</div></div>');
  }
 
  net.on=(t,d)=>{
@@ -6329,6 +6329,40 @@ const playOld=play;play=function(){count(net.game);playOld()};
 const placeOld=place;place=function(i){if(board.every(c=>!c))count('ttt');return placeOld(i)};
 const againOld=voteAgain;voteAgain=function(){if(net?.solo)count('maze');againOld()};
 render();
+})();
+</script>
+<style>
+.nx-back{display:block;width:100%;margin-top:8px;padding:13px;border:1px solid #ffffff44;border-radius:16px;background:#ffffff14;color:#fff;font-weight:800;font-size:15px}
+#nxBack{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:200px;z-index:6;background:#1e1b38ee}
+#tttBack{width:min(100%,320px)}
+</style>
+<script>
+/* tombol Back di layar juara semua game */
+const BACK='<button class="nx-back" onclick="exitGame()">← Back</button>';
+function exitGame(){leaveNet();closeArena()}
+function showBack(on){
+ const a=$('arena'),b=$('nxBack');
+ if(!on){b?.remove();return}
+ if(a&&!b){a.insertAdjacentHTML('beforeend','<button id="nxBack" class="nx-back" onclick="exitGame()">← Back</button>')}
+}
+(function(){
+ const finishOld=finish;
+ finish=function(){finishOld();$('netAgain')?.insertAdjacentHTML('afterend',BACK)};
+ /* host yang keluar memberi tahu pemain lain, supaya tidak menunggu terus */
+ const leaveOld=leaveNet;
+ leaveNet=function(){if(net?.host&&!net.solo)send('hostleft',{});leaveOld()};
+ const handleOld=handle;
+ handle=function(t,d){
+  if(t!=='hostleft'){handleOld(t,d);return}
+  if(net.host)return;
+  toast(L('Host keluar dari ruang','The host left the room'));
+  const b=$('netAgain');if(b){b.disabled=true;b.textContent=L('Host sudah keluar','Host left')}
+ };
+ /* Tic Tac Toe: Back muncul saat ronde selesai */
+ document.querySelector('#tttView .action-btn.primary').insertAdjacentHTML('afterend','<button id="tttBack" class="action-btn" hidden>← Back</button>');
+ $('tttBack').onclick=()=>{leaveRoom();newRound('easy');$('tttView').hidden=true;$('hub').hidden=false};
+ const drawOld=drawGame;
+ drawGame=function(){drawOld();$('tttBack').hidden=!over};
 })();
 </script>
 </body>
