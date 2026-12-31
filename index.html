@@ -911,6 +911,15 @@ html.light .mobile-chat-list .search{background:#efedf6}
 .log-call>span:first-child{width:42px;height:42px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#ffffff1f}
 .log-call b,.log-call small{display:block}.log-call small{font-size:11px;opacity:.7;margin-top:2px}
 </style>
+<style>
+/* menu alat chat di atas tombol + */
+#overlay.tools{background:transparent;backdrop-filter:none;align-items:flex-end;justify-content:flex-start;padding:0 0 var(--tb) var(--tl)}
+#overlay.tools .modal{width:250px;max-height:60vh;overflow:auto;padding:8px;border-radius:18px}
+#overlay.tools h2,#overlay.tools .modal-actions{display:none}
+#overlay.tools p{margin:4px 10px 6px;font-size:10px}
+#overlay.tools #modalFields button{display:block;width:100%;margin:2px 0;padding:11px 12px;text-align:left;border:0;background:transparent;font-size:13px}
+#overlay.tools #modalFields button:active{background:#8b5cf633}
+</style>
 </head>
 <body>
 <div id="splash" role="status" aria-label="Memuat Nexora Chat"><div class="sp-all"><div class="sp-s"><div class="sp-w" style="animation-delay:0s"></div><div class="sp-w" style="animation-delay:0.8s"></div><div class="sp-w" style="animation-delay:1.6s"></div><div class="sp-o"></div><div class="sp-o b"></div><div class="sp-g"><svg width="200" height="200" viewBox="0 0 150 150" aria-hidden="true"><defs><linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="45" y1="105" x2="105" y2="45"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#f472b6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path class="sp-p" pathLength="100" fill="none" stroke="url(#spg)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="M53 98V52L97 98V52"/></svg></div></div><div class="sp-nm"><span style="animation-delay:0.0s">N</span><span style="animation-delay:0.1s">e</span><span style="animation-delay:0.2s">x</span><span style="animation-delay:0.3s">o</span><span style="animation-delay:0.4s">r</span><span style="animation-delay:0.5s">a</span></div><div class="sp-chat">Chat</div><div class="sp-bar"><i id="spFill"></i></div><button id="spRetry" hidden onclick="location.reload()">Muat ulang</button></div></div>
@@ -1307,6 +1316,7 @@ async function toggleNotif(){
 function toggleTheme(){prefs.light=!prefs.light;savePrefs()}
 function toggleLang(){prefs.lang=prefs.lang==='id'?'en':'id';savePrefs();location.reload()}
 function openPanel(title,desc,html,button='Tutup',type='info'){
+ $('overlay').classList.remove('tools');
  modalType=type;
  $('modalTitle').textContent=title;$('modalDescription').textContent=desc;
  $('modalFields').innerHTML=html;$('modalConfirm').textContent=button;
@@ -1589,6 +1599,7 @@ function openModal(type){
  setTimeout(()=>$('modalInput')?.focus(),100);
 }
 function closeModal(){
+ $('overlay').classList.remove('tools');
  window.nxStop?.();
  $('overlay').classList.remove('show');
  modalType='';
@@ -4148,6 +4159,11 @@ showDm=function(p){
 };
 function toolsMenu(){
  openPanel('Alat chat','Format: *tebal* _miring_ ~coret~',act('📍 Kirim lokasi','sendLocation()')+act('👤 Kirim kontak','contactPicker()')+act('⚡ Balasan cepat','quickPage()')+act('⏰ Jadwalkan pesan','schedulePage()')+act('🖼 Wallpaper chat ini','nextChatWall()'));
+ // tampil sebagai menu kecil tepat di atas tombol +
+ const o=$('overlay'),plus=document.querySelector('[aria-label="Alat chat"]');
+ if(plus){const r=plus.getBoundingClientRect();o.style.setProperty('--tl',Math.max(8,r.left)+'px');o.style.setProperty('--tb',(innerHeight-r.top+8)+'px')}
+ o.classList.add('tools');
+ o.onclick=e=>{if(e.target===o&&o.classList.contains('tools'))closeModal()};
 }
 function sendLocation(){
  const to=peer.id;closeModal();
@@ -4334,7 +4350,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612312345;
+const NEXORA_BUILD=202612312358;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
@@ -5395,7 +5411,8 @@ function nxPaint(){
 function nxAddStreak(name,badge){
  if(!name.querySelector(':scope>.nx-nm')){
   const inner=document.createElement('span');inner.className='nx-nm';
-  inner.append(...name.childNodes);name.append(inner);
+  // centang tetap di luar pembungkus nama supaya tidak ikut terpotong
+  inner.append(...[...name.childNodes].filter(n=>n.nodeType===3||n.classList?.contains('nx-tag')));name.prepend(inner);
   name.classList.remove('nx-me','nx-t1','nx-t2','nx-t3','nx-t4');name.style.animationDelay='';
  }
  name.append(badge);
@@ -5995,7 +6012,7 @@ openSubsSetting=function(){
 };
 setInterval(vipStyle,5000);
 </script>
-<style>#dm .nx-head .dm-name>b:has(.nx-nm){display:flex;align-items:center}#dm .nx-head .nx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}.nx-streak{flex:none;animation:none}</style>
+<style>#dm .nx-head .dm-name>b:has(.nx-nm){display:flex;align-items:center}#dm .nx-head .nx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}.nx-streak{flex:none;animation:none}#dm .nx-head .dm-name>b>:not(.nx-nm){flex:none}#dm .nx-head .dm-name .nx-streak{font-size:12px}</style>
 <script>
 /* Beli langsung: VIP aktif otomatis setelah Midtrans mengonfirmasi */
 async function nxBuy(tier,button){
