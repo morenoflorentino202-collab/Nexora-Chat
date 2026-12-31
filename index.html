@@ -486,7 +486,7 @@ try{
 html.bigtext .message .bubble{font-size:15px}
 </style>
 <style>
-.nx-rain{display:inline-block;position:relative;width:18px;height:18px;margin-left:5px;vertical-align:-4px;flex:none;background:conic-gradient(#ff3b6b,#ff9f1c,#ffe600,#2ee66b,#19c8ff,#7a5cff,#ff4fd8,#ff3b6b);clip-path:polygon(50% 0,63% 10%,79% 7%,85% 22%,98% 31%,93% 47%,100% 62%,88% 73%,85% 90%,68% 90%,55% 100%,41% 91%,24% 95%,16% 80%,1% 72%,7% 55%,0 39%,13% 27%,15% 10%,32% 10%);animation:nxRain 3s linear infinite}
+.nx-rain{display:inline-block;position:relative;width:18px;height:18px;margin-left:5px;vertical-align:-4px;flex:none;background:conic-gradient(#ff3b6b,#ff9f1c,#ffe600,#2ee66b,#19c8ff,#7a5cff,#ff4fd8,#ff3b6b);clip-path:polygon(50% 0,63% 10%,79% 7%,85% 22%,98% 31%,93% 47%,100% 62%,88% 73%,85% 90%,68% 90%,55% 100%,41% 91%,24% 95%,16% 80%,1% 72%,7% 55%,0 39%,13% 27%,15% 10%,32% 10%);animation:nxRain 3s steps(36) infinite}
 .nx-rain::after{content:'';position:absolute;left:6px;top:4px;width:4px;height:7px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);filter:drop-shadow(0 0 1px #0008)}
 @keyframes nxRain{to{filter:hue-rotate(360deg)}}
 .badge-tabs{display:flex;gap:8px;margin-bottom:12px}
@@ -1148,7 +1148,7 @@ setTimeout(()=>{const b=document.getElementById('spRetry');if(b)b.hidden=false},
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>function setHtml(id,h){const e=document.getElementById(id);if(e._h===h&&e._f===e.firstChild)return;e.innerHTML=h;e._h=h;e._f=e.firstChild}</script>
+<script>function setHtml(id,h){const e=document.getElementById(id);e.innerHTML=h}</script>
 <script>
 var badgeMap=new Map();
 const RAINBOW='<i class="nx-rain" role="img" aria-label="Terverifikasi Pelangi"></i>';
@@ -4334,7 +4334,7 @@ startNexora();
 </script>
 <script>
 /* Deteksi pembaruan: angka ini harus naik setiap merilis versi baru */
-const NEXORA_BUILD=202612282100;
+const NEXORA_BUILD=202612312345;
 async function checkUpdate(startup){
  if(document.getElementById('updateScreen'))return;
  try{
@@ -4342,7 +4342,11 @@ async function checkUpdate(startup){
   if(!res.ok)return;
   const remote=Number((await res.text()).match(/const NEXORA_BUILD=(\d+);/)?.[1]);
   if(!(remote>NEXORA_BUILD))return;
-  const load=()=>location.replace(location.pathname+'?v='+remote+location.hash);
+  let tried='';try{tried=localStorage.getItem('nx_upd')||''}catch(e){}
+  if(tried===String(remote))return; // sudah dicoba untuk versi ini, jangan minta berulang
+  const load=async()=>{try{localStorage.setItem('nx_upd',String(remote))}catch(e){}
+   try{await fetch(location.pathname,{cache:'reload'})}catch(e){}
+   location.replace(location.pathname+'?v='+remote+location.hash)};
   // saat aplikasi baru dibuka, langsung muat versi baru (sekali saja, mencegah berulang)
   if(startup&&new URLSearchParams(location.search).get('v')!==String(remote)){load();return}
   const box=document.createElement('div');box.id='updateScreen';box.setAttribute('role','alertdialog');
@@ -5189,10 +5193,13 @@ window.addEventListener('click',e=>{
 .nx-row>span{flex:1}.nx-row>.go{background:#8b5cf6;color:#fff}
 .vip-f small{display:block}
 .nx-t1{--nx:#cd7f32;--nx2:#ffe0b8}.nx-t2{--nx:#aab4c3;--nx2:#fff}.nx-t3{--nx:#ffb800;--nx2:#fff6c2}
-.nx-me{background-image:linear-gradient(110deg,var(--nx) 35%,var(--nx2) 50%,var(--nx) 65%)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:var(--nx)!important;-webkit-text-fill-color:transparent!important;filter:drop-shadow(0 0 4px var(--nx));animation:nxShine 2.2s linear infinite}
-.nx-t4{--nx:#d65bff;background-image:linear-gradient(90deg,#ff4d6d,#ffa31a,#ffe600,#3ddc84,#2ec5ff,#a66bff,#ff4d6d)!important;animation:nxShine 3s linear infinite,nxHue 6s linear infinite}
+.nx-me{background-image:linear-gradient(110deg,var(--nx) 35%,var(--nx2) 50%,var(--nx) 65%)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:var(--nx)!important;-webkit-text-fill-color:transparent!important}
+.nx-t4{--nx:#d65bff;background-image:linear-gradient(90deg,#ff4d6d,#ffa31a,#ffe600,#3ddc84,#2ec5ff,#a66bff,#ff4d6d)!important}
+/* kilau versi ringan: tanpa filter, digambar sekitar 12x per detik */
+.nx-me{animation:nxShine 2.4s steps(29) infinite}
 @keyframes nxShine{from{background-position:200% 0}to{background-position:0 0}}
-@keyframes nxHue{to{filter:drop-shadow(0 0 4px var(--nx)) hue-rotate(360deg)}}
+@keyframes nxHue{to{filter:hue-rotate(360deg)}}
+.nx-me.nx-t4{animation:nxShine 3s steps(36) infinite,nxHue 6s steps(36) infinite}
 .nx-me::after{content:' 👑';-webkit-text-fill-color:initial}
 .vip-f{display:block;margin-top:14px;font-size:13px}
 .vip-f select,.vip-f input{display:block;width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--white)}
